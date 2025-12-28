@@ -28,6 +28,9 @@ namespace PathwayDevTool.Models
 
         [ObservableProperty]
         private bool isConsoleVisible;
+
+        [ObservableProperty]
+        private bool? isInCollection = false;
     }
 
 }

@@ -45,7 +45,7 @@
                           CanUserAddRows="False"
                           IsReadOnly="True">
                     <DataGrid.Columns>
-                        <DataGridTextColumn Header="Service" Binding="{Binding Name}" Width="650">
+                        <DataGridTextColumn Header="Service" Binding="{Binding Name}" Width="490">
                             <DataGridTextColumn.HeaderStyle>
                                 <Style TargetType="DataGridColumnHeader">
                                     <Setter Property="HorizontalContentAlignment" Value="Left"/>
@@ -53,7 +53,7 @@
                             </DataGridTextColumn.HeaderStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTemplateColumn Header="Action" Width="140">
+                        <DataGridTemplateColumn Header="Action" Width="300">
                             <DataGridTemplateColumn.HeaderStyle>
                                 <Style TargetType="DataGridColumnHeader">
                                     <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -62,35 +62,66 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <Grid HorizontalAlignment="Center">
-                                        <Button Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                                            CommandParameter="{Binding}"
-                                            Style="{StaticResource ActionButtonStyle}"
-                                            Width="100"
-                                            IsEnabled="{Binding IsStarting, Converter={StaticResource InverseBoolConverter}}">
-
-                                            <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
-                                                <TextBlock Text="⏳" 
-                                                       FontSize="14" 
-                                                       Margin="0,0,6,0"
-                                                       Visibility="{Binding IsStarting, Converter={StaticResource BoolToVisibilityConverter}}"/>
-
-                                                <TextBlock VerticalAlignment="Center">
+                                        <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                            <Button MinWidth="130" Margin="0,0,12,0">
+                                                <Button.Style>
+                                                    <Style TargetType="Button" BasedOn="{StaticResource ActionButtonStyle}">
+                                                        <Setter Property="Background" Value="#2196F3"/>
+                                                        <Setter Property="Command" Value="{Binding DataContext.AddServiceToGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                                        <Setter Property="CommandParameter" Value="{Binding}"/>
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding IsInCollection}" Value="True">
+                                                                <Setter Property="Background" Value="#F44336"/>
+                                                                <Setter Property="Command" Value="{Binding DataContext.RemoveServiceFromGroupCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"/>
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </Button.Style>
+                                                <TextBlock>
                                                     <TextBlock.Style>
                                                         <Style TargetType="TextBlock">
-                                                            <Setter Property="Text" Value="Run"/>
+                                                            <Setter Property="Text" Value="Add to Collection"/>
                                                             <Style.Triggers>
-                                                                <DataTrigger Binding="{Binding IsStarting}" Value="True">
-                                                                    <Setter Property="Text" Value="Starting..."/>
-                                                                </DataTrigger>
-                                                                <DataTrigger Binding="{Binding IsRunning}" Value="True">
-                                                                    <Setter Property="Text" Value="Stop"/>
+                                                                <DataTrigger Binding="{Binding IsInCollection}" Value="True">
+                                                                    <Setter Property="Text" Value="Remove"/>
                                                                 </DataTrigger>
                                                             </Style.Triggers>
                                                         </Style>
                                                     </TextBlock.Style>
                                                 </TextBlock>
-                                            </StackPanel>
-                                        </Button>
+                                            </Button>
+                                            <Button Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                            CommandParameter="{Binding}"
+                                            Style="{StaticResource ActionButtonStyle}"
+                                            Width="100"
+                                            IsEnabled="{Binding IsStarting, Converter={StaticResource InverseBoolConverter}}">
+
+                                                <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                                    <TextBlock Text="⏳" 
+                                                       FontSize="14" 
+                                                       Margin="0,0,6,0"
+                                                       Visibility="{Binding IsStarting, Converter={StaticResource BoolToVisibilityConverter}}"/>
+
+                                                    <TextBlock VerticalAlignment="Center">
+                                                        <TextBlock.Style>
+                                                            <Style TargetType="TextBlock">
+                                                                <Setter Property="Text" Value="Run"/>
+                                                                <Style.Triggers>
+                                                                    <DataTrigger Binding="{Binding IsStarting}" Value="True">
+                                                                        <Setter Property="Text" Value="Starting..."/>
+                                                                    </DataTrigger>
+                                                                    <DataTrigger Binding="{Binding IsRunning}" Value="True">
+                                                                        <Setter Property="Text" Value="Stop"/>
+                                                                    </DataTrigger>
+                                                                </Style.Triggers>
+                                                            </Style>
+                                                        </TextBlock.Style>
+                                                    </TextBlock>
+                                                </StackPanel>
+                                            </Button>
+                                        </StackPanel>
+
+
                                     </Grid>
                                 </DataTemplate>
                             </DataGridTemplateColumn.CellTemplate>
@@ -140,7 +171,7 @@
                             </DataGridTextColumn.HeaderStyle>
                         </DataGridTextColumn>
 
-                        <DataGridTemplateColumn Header="Action" Width="250">
+                        <DataGridTemplateColumn Header="Action" Width="300">
                             <DataGridTemplateColumn.HeaderStyle>
                                 <Style TargetType="DataGridColumnHeader">
                                     <Setter Property="HorizontalContentAlignment" Value="Center"/>
@@ -149,6 +180,12 @@
                             <DataGridTemplateColumn.CellTemplate>
                                 <DataTemplate>
                                     <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
+                                        <Button Content="Web"
+                                                Command="{Binding DataContext.OpenWebCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                                                CommandParameter="{Binding}"
+                                                Style="{StaticResource ActionButtonStyle}"
+                                                MinWidth="50"
+                                                Margin="0,0,12,0"/>         
                                         <!-- Button ShowConsole -->
                                         <Button MinWidth="110" Margin="0,0,12,0"
                                                 Command="{Binding DataContext.ShowConsoleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
@@ -165,6 +202,7 @@
                                             </Button.Style>
                                         </Button>
                                         <!-- End Button ShowConsole -->
+
                                         <!-- Button Stop -->
                                         <Button Content="Stop"
                                             Command="{Binding DataContext.ToggleCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"

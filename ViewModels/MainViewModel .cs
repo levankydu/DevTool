@@ -13,7 +13,6 @@ using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Data;
 using System.Windows.Input;
-using Microsoft.Data.SqlClient;
 
 namespace PathwayDevTool.ViewModels
 {
@@ -40,6 +39,9 @@ namespace PathwayDevTool.ViewModels
 
         [ObservableProperty]
         private int selectedTabIndex = 0;
+
+        [ObservableProperty]
+        private ObservableCollection<Microservice>? collectionServices = [];
 
         public ObservableCollection<Microservice> Services { get; } = [];
 
@@ -172,8 +174,6 @@ namespace PathwayDevTool.ViewModels
 
                 SolutionPath = dialog.SelectedPath;
                 LoadServices();
-
-
             }
             StartAllCommand.NotifyCanExecuteChanged();
             StopAllCommand.NotifyCanExecuteChanged();
@@ -242,7 +242,7 @@ namespace PathwayDevTool.ViewModels
                         Services.Add(service);
                     }
                 }
-
+                LoadGroup();
                 //await CheckRunningServicesAsync();
 
                 IsLoaded = true;
@@ -344,7 +344,6 @@ namespace PathwayDevTool.ViewModels
                 {
                     try
                     {
-                        // Simple check - có thể improve bằng netstat command
                         if (process.ProcessName.Contains("dotnet") ||
                             process.ProcessName.Contains(serviceName))
                         {
@@ -386,7 +385,8 @@ namespace PathwayDevTool.ViewModels
 
         public async Task RunServiceAsync(Microservice svc, bool runInSingleThread = false)
         {
-            if (runInSingleThread)
+            var serviceType = CheckType(svc);
+            if (runInSingleThread && serviceType == ServiceType.Api && serviceType != ServiceType.SignalR)
             {
                 try
                 {
@@ -678,6 +678,7 @@ namespace PathwayDevTool.ViewModels
                 return false;
             }
         }
+
         [RelayCommand]
         static void Stop(Microservice svc)
         {
@@ -713,6 +714,7 @@ namespace PathwayDevTool.ViewModels
         {
             System.Windows.Application.Current.MainWindow?.Close();
         }
+
         [RelayCommand]
         private static void About()
         {
@@ -724,8 +726,9 @@ namespace PathwayDevTool.ViewModels
                 System.Windows.MessageBoxButton.OK,
                 System.Windows.MessageBoxImage.Information);
         }
+
         [RelayCommand(CanExecute = nameof(CanStartAll))]
-        private async Task StartAllAsync()
+        private async Task StartAllAsync(List<Microservice>? services)
         {
             try
             {
@@ -742,11 +745,15 @@ namespace PathwayDevTool.ViewModels
             }
             ;
 
+            if (services == default && !services.Any())
+            {
+                services = [.. Services];
+            }
             var necessaryServices = new List<Microservice>();
             var otherServices = new List<Microservice>();
             var webServices = new List<Microservice>();
             var communicationServices = new List<Microservice>();
-            foreach (var service in Services)
+            foreach (var service in services)
             {
                 if (service.IsRunning) continue;
                 if (service.Name == null) continue;
@@ -776,13 +783,14 @@ namespace PathwayDevTool.ViewModels
             if (necessaryServices.Count < 4)
             {
                 System.Windows.MessageBox.Show(
-                    $"Failed to start all services.",
+                    $"Necessary services must be added before running the other services.",
                     "Service Start Failed",
                     System.Windows.MessageBoxButton.OK,
                     System.Windows.MessageBoxImage.Warning);
-                SetAllServiceStatus([.. necessaryServices.Union(otherServices)], false);
+                SetAllServiceStatus(services, false);
                 return;
-            };
+            }
+            ;
             foreach (var service in necessaryServices.Union(webServices))
             {
                 await RunServiceAsync(service);
@@ -796,6 +804,7 @@ namespace PathwayDevTool.ViewModels
             var communicationTasks = communicationServices.Select(service => RunServiceAsync(service)).ToList();
             await Task.WhenAll(communicationTasks);
         }
+
         private static void SetAllServiceStatus(List<Microservice> services, bool IsStarting)
         {
             foreach (var service in services)
@@ -861,6 +870,7 @@ namespace PathwayDevTool.ViewModels
             }
 
         }
+
         private async Task<bool> CheckSqlServerHealth(Microservice? svc)
         {
             if (svc == default)
@@ -921,10 +931,12 @@ namespace PathwayDevTool.ViewModels
             }
             return result != null;
         }
+
         private bool CanStartAll()
         {
             return IsLoaded && Services.Any(s => !s.IsRunning);
         }
+
         [RelayCommand(CanExecute = nameof(CanStopAll))]
         private void StopAll()
         {
@@ -934,10 +946,12 @@ namespace PathwayDevTool.ViewModels
                 Stop(service);
             }
         }
+
         private bool CanStopAll()
         {
             return Services.Any(s => s.IsRunning);
         }
+
         private void SaveLastPath()
         {
             try
@@ -965,6 +979,7 @@ namespace PathwayDevTool.ViewModels
                 Debug.WriteLine($"Error saving last path: {ex.Message}");
             }
         }
+
         private void LoadLastPath()
         {
             try
@@ -989,6 +1004,7 @@ namespace PathwayDevTool.ViewModels
                 Debug.WriteLine($"Error loading last path: {ex.Message}");
             }
         }
+
         private void SaveSettings()
         {
             try
@@ -1007,6 +1023,7 @@ namespace PathwayDevTool.ViewModels
                 Debug.WriteLine($"Error saving settings: {ex.Message}");
             }
         }
+
         private void LoadSettings()
         {
             try
@@ -1029,6 +1046,7 @@ namespace PathwayDevTool.ViewModels
                 SaveRecentPaths = true;
             }
         }
+
         partial void OnSaveRecentPathsChanged(bool value)
         {
             SaveSettings();
@@ -1039,6 +1057,226 @@ namespace PathwayDevTool.ViewModels
                 SaveLastPath();
             }
         }
+
+        [RelayCommand]
+        private async Task RunCollectionAsync()
+        {
+            try
+            {
+                if (collectionServices == default || !collectionServices.Any())
+                {
+                    throw new Exception("No services in collection");
+                }
+                await StartAllAsync([.. collectionServices]);
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show(
+                    $"{ex.Message} ",
+                    "Service Start Failed",
+                    System.Windows.MessageBoxButton.OK,
+                    System.Windows.MessageBoxImage.Warning);
+                return;
+            }
+        }
+
+        [RelayCommand]
+        private async Task StopCollectionAsync()
+        {
+            try
+            {
+                if (collectionServices == default || !collectionServices.Any())
+                {
+                    throw new Exception("No services in collection");
+                }
+                var services = collectionServices.Where(s => s.IsRunning).ToList();
+                if (!services.Any())
+                {
+                    throw new Exception("No running services in collection");
+                }
+                foreach (var service in services)
+                {
+                    Stop(service);
+                }
+
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show(
+                    $"{ex.Message} ",
+                    "Service Start Failed",
+                    System.Windows.MessageBoxButton.OK,
+                    System.Windows.MessageBoxImage.Warning);
+                return;
+            }
+        }
+        #endregion
+
+        #region RunCollectionServices
+        [RelayCommand]
+        private void AddServiceToGroup(Microservice service)
+        {
+            if (service == null) return;
+
+            if (!collectionServices.Contains(service))
+            {
+                collectionServices.Add(service);
+                service.IsInCollection = true;
+                SaveGroup();
+            }
+        }
+
+        [RelayCommand]
+        private void RemoveServiceFromGroup(Microservice service)
+        {
+            if (service == null) return;
+
+            collectionServices.Remove(service);
+            service.IsInCollection = false;
+            SaveGroup();
+        }
+
+        [RelayCommand]
+        private async Task StartGroupAsync()
+        {
+            var services = collectionServices.Where(s => !s.IsRunning).ToList();
+
+            foreach (var service in services)
+            {
+                service.IsStarting = true;
+            }
+
+            var tasks = services.Select(s => RunServiceAsync(s)).ToList();
+            await Task.WhenAll(tasks);
+        }
+
+        [RelayCommand]
+        private void StopGroup()
+        {
+            foreach (var service in collectionServices.Where(s => s.IsRunning).ToList())
+            {
+                Stop(service);
+            }
+        }
+
+        private void SaveGroup()
+        {
+            try
+            {
+                var appDataPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "PathwayDevTool");
+
+                Directory.CreateDirectory(appDataPath);
+
+                var groupPath = Path.Combine(appDataPath, "group.json");
+                var serviceNames = collectionServices.Select(s => s.Name).ToList();
+                var json = Newtonsoft.Json.JsonConvert.SerializeObject(serviceNames, Newtonsoft.Json.Formatting.Indented);
+
+                File.WriteAllText(groupPath, json);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error saving group: {ex.Message}");
+            }
+        }
+
+        private void LoadGroup()
+        {
+            try
+            {
+                var appDataPath = Path.Combine(
+                    Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData),
+                    "PathwayDevTool");
+
+                var groupPath = Path.Combine(appDataPath, "group.json");
+
+                if (!File.Exists(groupPath)) return;
+
+                var json = File.ReadAllText(groupPath);
+                var serviceNames = Newtonsoft.Json.JsonConvert.DeserializeObject<List<string>>(json) ?? new();
+
+                collectionServices.Clear();
+                foreach (var name in serviceNames)
+                {
+                    var service = Services.FirstOrDefault(s => s.Name == name);
+                    if (service != null)
+                    {
+                        collectionServices.Add(service);
+                        service.IsInCollection = true;
+                    }
+                }
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"Error loading group: {ex.Message}");
+            }
+        }
+        #endregion
+
+        #region ViewWeb
+        [RelayCommand]
+        private static void OpenWeb(Microservice service)
+        {
+            try
+            {
+                if (service == null || service.ProcessId == 0)
+                {
+                    throw new Exception("Service is not running.");
+                }
+                ;
+
+                HandleOpenWeb(service);
+            }
+            catch (Exception ex)
+            {
+                System.Windows.MessageBox.Show(
+                    $"Failed to open web: {ex.Message}",
+                    "Error",
+                    System.Windows.MessageBoxButton.OK,
+                    System.Windows.MessageBoxImage.Error);
+            }
+        }
+
+        private static void HandleOpenWeb(Microservice service)
+        {
+            var port = GetPortFromLaunchSettings(service.ProjectPath);
+            var url = $"https://localhost:{port}";
+            var serviceType = CheckType(service);
+            switch (serviceType)
+            {
+                case ServiceType.Web:
+                case ServiceType.Gateway:
+                    break;
+                case ServiceType.Api:
+                case ServiceType.SignalR:
+                    url = $"https://localhost:{port}/swagger/index.html";
+                    break;
+                default:
+                    break;
+            }
+            System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo
+            {
+                FileName = url,
+                UseShellExecute = true
+            });
+        }
+        #endregion
+
+        #region Helper Functions
+        private enum ServiceType { Web, Api, Gateway, SignalR }
+
+        private static ServiceType CheckType(Microservice service)
+        {
+            return service.Name switch
+            {
+                var n when n.Contains("Web", StringComparison.OrdinalIgnoreCase) => ServiceType.Web,
+                var n when n.Contains("Ocelot", StringComparison.OrdinalIgnoreCase) => ServiceType.Gateway,
+                var n when n.Contains("SignalR", StringComparison.OrdinalIgnoreCase) => ServiceType.SignalR,
+                _ => ServiceType.Api
+            };
+        }
+
         #endregion
     }
 }
