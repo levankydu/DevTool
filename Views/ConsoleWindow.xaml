@@ -36,7 +36,7 @@
                          Padding="12"
                          FontFamily="Consolas"
                          FontSize="12"
-                         Foreground="#0DFF00"
+                         Foreground="White"
                          Background="#0D0D0D"
                          BorderThickness="0"
                          TextWrapping="Wrap"
