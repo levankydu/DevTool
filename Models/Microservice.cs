@@ -1,4 +1,5 @@
 ﻿using CommunityToolkit.Mvvm.ComponentModel;
+using PathwayDevTool.Views;
 using System.Diagnostics;
 
 namespace PathwayDevTool.Models
@@ -31,6 +32,9 @@ namespace PathwayDevTool.Models
 
         [ObservableProperty]
         private bool? isInCollection = false;
+
+        public ConsoleWindow? ConsoleWindow { get; set; }
+
     }
 
 }

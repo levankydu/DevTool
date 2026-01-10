@@ -9,6 +9,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
+using System.Net.WebSockets;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Windows.Data;
@@ -51,7 +52,7 @@ namespace PathwayDevTool.ViewModels
 
         private readonly CollectionViewSource _runningServicesSource;
         private readonly CollectionViewSource _stoppedServicesSource;
-        private ConsoleWindow? _consoleWindow;
+        //private ConsoleWindow? _consoleWindow;
 
         public ICollectionView RunningServicesView => _runningServicesSource.View;
 
@@ -100,17 +101,25 @@ namespace PathwayDevTool.ViewModels
 
             if (service.IsConsoleVisible && service.ProcessId > 0)
             {
-                _consoleWindow?.Close();
+                // Đóng console cũ của service này nếu có
+                service.ConsoleWindow?.Close();
 
-                _consoleWindow = new ConsoleWindow(service);
-                _consoleWindow.Show();
+                // Tạo console mới
+                service.ConsoleWindow = new ConsoleWindow(service);
+                service.ConsoleWindow.Closed += (s, e) =>
+                {
+                    service.IsConsoleVisible = false;
+                    service.ConsoleWindow = null;
+                };
+                service.ConsoleWindow.Show();
             }
             else if (!service.IsConsoleVisible)
             {
-                if (_consoleWindow != null)
+                // Đóng console của chính service này
+                if (service.ConsoleWindow != null)
                 {
-                    _consoleWindow.Hide();
-                    _consoleWindow = null;
+                    service.ConsoleWindow.Close();
+                    service.ConsoleWindow = null;
                 }
             }
         }
@@ -231,18 +240,28 @@ namespace PathwayDevTool.ViewModels
                         {
                             if (s is Microservice svc && e.PropertyName == nameof(Microservice.IsConsoleVisible))
                             {
-                                if (!svc.IsConsoleVisible && _consoleWindow != null)
+                                if (!svc.IsConsoleVisible && svc.ConsoleWindow != null)
                                 {
-                                    _consoleWindow.Hide();
-                                    _consoleWindow = null;
+                                    svc.ConsoleWindow.Hide();
+                                    svc.ConsoleWindow = null;
                                 }
                             }
-
                         };
                         Services.Add(service);
                     }
                 }
-                LoadGroup();
+
+                var nessaryServices = GetNesseryServices([.. Services]);
+
+
+                LoadGroup(nessaryServices);
+
+                var sortedServices = Services.OrderByDescending(s => s.IsInCollection).ToList();
+                Services.Clear();
+                foreach (var service in sortedServices)
+                {
+                    Services.Add(service);
+                }
                 //await CheckRunningServicesAsync();
 
                 IsLoaded = true;
@@ -305,6 +324,7 @@ namespace PathwayDevTool.ViewModels
                 }
             }
         }
+
         private static void ReadEventLog(Microservice service)
         {
             try
@@ -415,11 +435,11 @@ namespace PathwayDevTool.ViewModels
                 var port = GetPortFromLaunchSettings(svc.ProjectPath);
                 if (await IsPortOpen("localhost", port))
                 {
-                    throw new Exception($"Service '{svc.Name}' cannot start. Port {port} is already in use.");
+                    throw new Exception(string.Format("Service '{0}' cannot start. Port {1} is already in use.", svc.Name, port));
                 }
                 process = StartDotnetProcess(svc.ProjectPath, port);
                 if (process == null)
-                    throw new Exception("Failed to start dotnet process.");
+                    throw new Exception(string.Format("Service '{0}' failed to start.", svc.Name));
 
                 // Start reading output async
                 var outputSb = new StringBuilder();
@@ -749,38 +769,8 @@ namespace PathwayDevTool.ViewModels
             {
                 services = [.. Services];
             }
-            var necessaryServices = new List<Microservice>();
-            var otherServices = new List<Microservice>();
-            var webServices = new List<Microservice>();
-            var communicationServices = new List<Microservice>();
-            foreach (var service in services)
-            {
-                if (service.IsRunning) continue;
-                if (service.Name == null) continue;
-                service.IsStarting = true;
-
-                if (service.Name.Contains("OcelotApi", StringComparison.OrdinalIgnoreCase) ||
-                    service.Name.Contains("Location", StringComparison.OrdinalIgnoreCase) ||
-                    service.Name.Contains("Identity", StringComparison.OrdinalIgnoreCase) ||
-                    service.Name.Contains("Notification", StringComparison.OrdinalIgnoreCase))
-                {
-                    necessaryServices.Add(service);
-                }
-                else if (service.Name.Contains("Web", StringComparison.OrdinalIgnoreCase))
-                {
-                    webServices.Add(service);
-                }
-                else if (service.Name.Contains("Chat", StringComparison.OrdinalIgnoreCase) ||
-                    service.Name.Contains("Messaging", StringComparison.OrdinalIgnoreCase))
-                {
-                    communicationServices.Add(service);
-                }
-                else
-                {
-                    otherServices.Add(service);
-                }
-            }
-            if (necessaryServices.Count < 4)
+            var necessaryServices = GetNesseryServices(services);
+            if (CheckNesseryServicesRunning() || necessaryServices.Count != NesseryServicesString.Count)
             {
                 System.Windows.MessageBox.Show(
                     $"Necessary services must be added before running the other services.",
@@ -791,11 +781,20 @@ namespace PathwayDevTool.ViewModels
                 return;
             }
             ;
-            foreach (var service in necessaryServices.Union(webServices))
+            var servicesToStart = new List<Microservice>();
+
+            foreach (var service in services)
             {
-                await RunServiceAsync(service);
-                await Task.Delay(2000);
+                if (service.IsRunning) continue;
+                if (service.Name == null) continue;
+                servicesToStart.Add(service);
+                service.IsStarting = true;
             }
+            var communicationServices = servicesToStart.Where(s => s.Name.Contains("Chat", StringComparison.OrdinalIgnoreCase) ||
+                    s.Name.Contains("Messaging", StringComparison.OrdinalIgnoreCase) ||
+                    s.Name.Contains("SignalR", StringComparison.OrdinalIgnoreCase)).ToList();
+
+            var otherServices = servicesToStart.Except(communicationServices).ToList();
             foreach (var service in otherServices)
             {
                 await RunServiceAsync(service);
@@ -1067,6 +1066,9 @@ namespace PathwayDevTool.ViewModels
                 {
                     throw new Exception("No services in collection");
                 }
+
+                var runningServices = collectionServices.Where(s => s.IsRunning).ToList();
+                if (runningServices.All(s => s.IsRunning) && runningServices.Count() == collectionServices.Count()) throw new Exception("All Services are already running");
                 await StartAllAsync([.. collectionServices]);
             }
             catch (Exception ex)
@@ -1181,7 +1183,7 @@ namespace PathwayDevTool.ViewModels
             }
         }
 
-        private void LoadGroup()
+        private void LoadGroup(List<Microservice> nessesaryServices)
         {
             try
             {
@@ -1194,8 +1196,8 @@ namespace PathwayDevTool.ViewModels
                 if (!File.Exists(groupPath)) return;
 
                 var json = File.ReadAllText(groupPath);
-                var serviceNames = Newtonsoft.Json.JsonConvert.DeserializeObject<List<string>>(json) ?? new();
-
+                var serviceNames = Newtonsoft.Json.JsonConvert.DeserializeObject<List<string>>(json) ?? [];
+                serviceNames = [.. nessesaryServices.Select(s => s.Name).Union(serviceNames)];
                 collectionServices.Clear();
                 foreach (var name in serviceNames)
                 {
@@ -1277,6 +1279,38 @@ namespace PathwayDevTool.ViewModels
             };
         }
 
+        public void SortStoppedServices(ListSortDirection nameDirection)
+        {
+            _stoppedServicesSource.SortDescriptions.Clear();
+            _stoppedServicesSource.SortDescriptions.Add(
+                new SortDescription(nameof(Microservice.IsInCollection), ListSortDirection.Descending));
+            _stoppedServicesSource.SortDescriptions.Add(
+                new SortDescription(nameof(Microservice.Name), nameDirection));
+            _stoppedServicesSource.View.Refresh();
+        }
+
+        public void SortRunningServices(ListSortDirection nameDirection)
+        {
+            _runningServicesSource.SortDescriptions.Clear();
+            _runningServicesSource.SortDescriptions.Add(
+                new SortDescription(nameof(Microservice.IsInCollection), ListSortDirection.Descending));
+            _runningServicesSource.SortDescriptions.Add(
+                new SortDescription(nameof(Microservice.Name), nameDirection));
+            _runningServicesSource.View.Refresh();
+        }
+
+        private readonly List<string> NesseryServicesString = ["Chat", "Messaging", "Identity", "Ocelot", "SignalR", "Locations", "Notifications"];
+        private List<Microservice> GetNesseryServices(List<Microservice> services)
+        {
+            return [.. services.Where(s => NesseryServicesString.Any(keyword =>
+                                        s.Name?.Contains(keyword, StringComparison.OrdinalIgnoreCase) == true))];
+        }
+
+        private bool CheckNesseryServicesRunning()
+        {
+            var nesseryServices = GetNesseryServices([.. Services]);
+            return nesseryServices.All(s => s.IsRunning);
+        }
         #endregion
     }
 }

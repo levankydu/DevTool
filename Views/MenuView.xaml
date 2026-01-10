@@ -34,36 +34,6 @@
             </MenuItem>
         </MenuItem>
 
-        <MenuItem Header="_Services">
-            <MenuItem Header="Start _All" 
-                      Command="{Binding StartAllCommand}">
-                <MenuItem.Icon>
-                    <TextBlock Text="▶" FontSize="14" Foreground="Green"/>
-                </MenuItem.Icon>
-            </MenuItem>
-            <MenuItem Header="Stop A_ll" 
-                      Command="{Binding StopAllCommand}">
-                <MenuItem.Icon>
-                    <TextBlock Text="■" FontSize="14" Foreground="Red"/>
-                </MenuItem.Icon>
-            </MenuItem>
-        </MenuItem>
-
-        <MenuItem Header="_Collection">
-            <MenuItem Header="Start"
-              Command="{Binding RunCollectionCommand}">
-                <MenuItem.Icon>
-                    <TextBlock Text="▶" FontSize="14" Foreground="Green"/>
-                </MenuItem.Icon>
-            </MenuItem>
-            <MenuItem Header="Stop"
-              Command="{Binding StopCollectionCommand}">
-                <MenuItem.Icon>
-                    <TextBlock Text="■" FontSize="14" Foreground="Red"/>
-                </MenuItem.Icon>
-            </MenuItem>
-        </MenuItem>
-
         <MenuItem Header="_Help">
             <MenuItem Header="_About" 
                       Command="{Binding AboutCommand}"

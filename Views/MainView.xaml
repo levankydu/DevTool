@@ -20,7 +20,24 @@
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
-
+        <StackPanel Grid.Row="1" 
+                    Orientation="Horizontal" 
+                    HorizontalAlignment="Right" 
+                    VerticalAlignment="Top"
+                    Margin="0,8,8,0"
+                    Panel.ZIndex="1">
+            <Button Content="▶ Run Collection"
+                    Command="{Binding RunCollectionCommand}"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Background="#4CAF50"
+                    MinWidth="140"
+                    Margin="0,0,8,0"/>
+            <Button Content="■ Stop Collection"
+                    Command="{Binding StopCollectionCommand}"
+                    Style="{StaticResource ActionButtonStyle}"
+                    Background="#F44336"
+                    MinWidth="140"/>
+        </StackPanel>
         <!-- TabControl -->
         <TabControl Grid.Row="1" SelectedIndex="{Binding SelectedTabIndex}">
             <!-- Tab Services -->
@@ -43,7 +60,8 @@
                 <DataGrid ItemsSource="{Binding StoppedServicesView}"
                           AutoGenerateColumns="False"
                           CanUserAddRows="False"
-                          IsReadOnly="True">
+                          IsReadOnly="True"
+                          Sorting="DataGrid_Sorting">
                     <DataGrid.Columns>
                         <DataGridTextColumn Header="Service" Binding="{Binding Name}" Width="490">
                             <DataGridTextColumn.HeaderStyle>
