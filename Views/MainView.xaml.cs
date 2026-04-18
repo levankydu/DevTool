@@ -1,8 +1,8 @@
-﻿using PathwayDevTool.Models;
-using PathwayDevTool.ViewModels;
-using System.ComponentModel;
+﻿using System.ComponentModel;
 using System.Windows.Controls;
 using System.Windows.Data;
+using PathwayDevTool.Models;
+using PathwayDevTool.ViewModels;
 
 namespace PathwayDevTool.Views
 {
@@ -14,7 +14,6 @@ namespace PathwayDevTool.Views
         public MainView()
         {
             InitializeComponent();
-            DataContext = new MainViewModel();
         }
         private void RunningServices_Filter(object sender, FilterEventArgs e)
         {
@@ -37,8 +36,9 @@ namespace PathwayDevTool.Views
             e.Handled = true;
             var dataGrid = sender as DataGrid;
             var viewModel = DataContext as MainViewModel;
+            if (dataGrid == null || viewModel == null) return;
 
-            if (e.Column.Header.ToString() == "Service")
+            if (e.Column.Header?.ToString() == "Service")
             {
                 var direction = e.Column.SortDirection == ListSortDirection.Ascending
                     ? ListSortDirection.Descending
@@ -46,7 +46,7 @@ namespace PathwayDevTool.Views
 
                 e.Column.SortDirection = direction;
 
-                if (dataGrid.ItemsSource == viewModel.StoppedServicesView)
+                if (ReferenceEquals(dataGrid.ItemsSource, viewModel.StoppedServicesView))
                 {
                     viewModel.SortStoppedServices(direction);
                 }
