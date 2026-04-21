@@ -5,80 +5,79 @@
         xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
         mc:Ignorable="d"
         ResizeMode="CanResizeWithGrip"
-        Title="{Binding Name, StringFormat='Console — {0}'}"
-        Height="450" Width="800">
-    <Grid Margin="12">
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto"/>
-            <RowDefinition Height="*"/>
-        </Grid.RowDefinitions>
+        Title="{Binding Name, StringFormat='Console — {0}', FallbackValue='Console'}"
+        Height="450" Width="800"
+        MinHeight="200" MinWidth="400"
+        Background="{StaticResource SurfaceBackground}"
+        FontFamily="Segoe UI Variable Display">
+    
+    <!-- Windows 11 Window styling -->
+    <Border Background="{StaticResource CardBackground}" 
+            CornerRadius="12" 
+            Margin="8"
+            Padding="20">
+        <Border.Effect>
+            <DropShadowEffect Color="Black" Opacity="0.1" BlurRadius="20" ShadowDepth="4"/>
+        </Border.Effect>
+        
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>
+                <RowDefinition Height="*"/>
+            </Grid.RowDefinitions>
 
-        <!-- Header with service name + clear button -->
-        <Grid Grid.Row="0" Margin="0,0,0,12">
-            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                <TextBlock Text="Service: "
-                           FontSize="13"
-                           FontWeight="Bold"
-                           Foreground="#FF6B6B"
-                           VerticalAlignment="Center"/>
-                <TextBlock Text="{Binding Name}"
-                           FontSize="13"
-                           FontWeight="Bold"
-                           Foreground="#FF6B6B"
-                           Margin="6,0,0,0"
-                           VerticalAlignment="Center"/>
-            </StackPanel>
-            <Button Content="Clear"
-                    Click="ClearButton_Click"
-                    HorizontalAlignment="Right"
-                    Padding="12,4"
-                    FontSize="12"
-                    Cursor="Hand">
-                <Button.Style>
-                    <Style TargetType="Button">
-                        <Setter Property="Background" Value="#333"/>
-                        <Setter Property="Foreground" Value="White"/>
-                        <Setter Property="Template">
-                            <Setter.Value>
-                                <ControlTemplate TargetType="Button">
-                                    <Border Background="{TemplateBinding Background}"
-                                            CornerRadius="4"
-                                            Padding="{TemplateBinding Padding}">
-                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                    </Border>
-                                </ControlTemplate>
-                            </Setter.Value>
-                        </Setter>
-                        <Style.Triggers>
-                            <Trigger Property="IsMouseOver" Value="True">
-                                <Setter Property="Background" Value="#555"/>
-                            </Trigger>
-                        </Style.Triggers>
-                    </Style>
-                </Button.Style>
-            </Button>
+            <!-- Header with service name + clear button -->
+            <Grid Grid.Row="0" Margin="0,0,0,16">
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <TextBlock Text="🖥️"
+                               FontSize="16"
+                               Margin="0,0,8,0"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Text="Service: "
+                               FontSize="14"
+                               FontWeight="SemiBold"
+                               Foreground="{StaticResource Gray700}"
+                               VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding Name, FallbackValue='Unknown'}"
+                               FontSize="14"
+                               FontWeight="Bold"
+                               Foreground="{StaticResource AccentBlue}"
+                               Margin="4,0,0,0"
+                               VerticalAlignment="Center"/>
+                </StackPanel>
+                <Button Content="Clear"
+                        Click="ClearButton_Click"
+                        HorizontalAlignment="Right"
+                        Style="{StaticResource DangerButtonStyle}"
+                        Padding="12,6"
+                        FontSize="12"/>
+            </Grid>
+
+            <!-- Console Output with Windows 11 styling -->
+            <Border Grid.Row="1"
+                    Background="#0C0C0C"
+                    BorderBrush="{StaticResource Gray300}"
+                    BorderThickness="1"
+                    CornerRadius="8">
+                <Border.Effect>
+                    <DropShadowEffect Color="Black" Opacity="0.1" BlurRadius="8" ShadowDepth="2"/>
+                </Border.Effect>
+                <ScrollViewer x:Name="LogScrollViewer"
+                             VerticalScrollBarVisibility="Auto"
+                             HorizontalScrollBarVisibility="Auto">
+                    <TextBox x:Name="LogTextBox"
+                             Text="{Binding ConsoleOutput, Mode=OneWay}"
+                             IsReadOnly="True"
+                             Padding="12"
+                             FontFamily="Cascadia Code, Consolas, Courier New"
+                             FontSize="12"
+                             Foreground="#E0E0E0"
+                             Background="Transparent"
+                             BorderThickness="0"
+                             TextWrapping="Wrap"
+                             AcceptsReturn="True"/>
+                </ScrollViewer>
+            </Border>
         </Grid>
-
-        <Border Grid.Row="1"
-                Background="#0D0D0D"
-                BorderBrush="#333"
-                BorderThickness="1"
-                CornerRadius="4">
-            <ScrollViewer x:Name="LogScrollViewer"
-                         VerticalScrollBarVisibility="Auto"
-                         HorizontalScrollBarVisibility="Auto">
-                <TextBox x:Name="LogTextBox"
-                         Text="{Binding ConsoleOutput, Mode=OneWay}"
-                         IsReadOnly="True"
-                         Padding="12"
-                         FontFamily="Consolas"
-                         FontSize="12"
-                         Foreground="White"
-                         Background="#0D0D0D"
-                         BorderThickness="0"
-                         TextWrapping="Wrap"
-                         AcceptsReturn="True"/>
-            </ScrollViewer>
-        </Border>
-    </Grid>
+    </Border>
 </Window>

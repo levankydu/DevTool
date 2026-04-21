@@ -1,5 +1,6 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Microsoft.Data.SqlClient;
 using PathwayDevTool.Models;
 using PathwayDevTool.Services;
 using PathwayDevTool.Views;
@@ -8,9 +9,13 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
+using System.Management;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
+using System.Runtime;
+using System.Text.RegularExpressions;
 using System.Windows.Data;
+using System.Windows.Forms;
 using System.Windows.Input;
 
 namespace PathwayDevTool.ViewModels;
@@ -34,7 +39,14 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private bool saveRecentPaths = true;
     [ObservableProperty] private int selectedTabIndex;
 
+    [ObservableProperty] private double cpuUsage;
+    [ObservableProperty] private double ramUsage;
+    [ObservableProperty] private string ramUsageText = "0 MB";
+    [ObservableProperty] private double systemCpuUsage;
+    [ObservableProperty] private string systemRamText = "0 GB / 0 GB";
+
     public ObservableCollection<Microservice> Services { get; } = [];
+    public ObservableCollection<FrontendProject> FrontendProjects { get; } = [];
 
     private readonly CollectionViewSource _runningServicesSource;
     private readonly CollectionViewSource _stoppedServicesSource;
@@ -43,6 +55,7 @@ public partial class MainViewModel : ObservableObject
     public ICollectionView StoppedServicesView => _stoppedServicesSource.View;
 
     public ICommand ShowConsoleCommand { get; }
+    public ICommand ShowFrontendConsoleCommand { get; }
 
     #endregion
 
@@ -77,6 +90,16 @@ public partial class MainViewModel : ObservableObject
         }));
 
         ShowConsoleCommand = new RelayCommand<Microservice>(ShowConsole);
+        ShowFrontendConsoleCommand = new RelayCommand<FrontendProject>(ShowFrontendConsole);
+
+        // Delay system monitoring start to improve startup time
+        System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
+        {
+            StartSystemMonitoring();
+        }), System.Windows.Threading.DispatcherPriority.Background);
+
+        // Memory optimization
+        OptimizeMemoryUsage();
     }
 
     private async Task LoadSettingsAsync()
@@ -133,6 +156,49 @@ public partial class MainViewModel : ObservableObject
         {
             service.ConsoleWindow?.Close();
             service.ConsoleWindow = null;
+        }
+    }
+
+    private void ShowFrontendConsole(FrontendProject? project)
+    {
+        if (project == null) return;
+
+        project.IsConsoleVisible = !project.IsConsoleVisible;
+
+        if (project.IsConsoleVisible)
+        {
+            project.BuildConsoleWindow?.Close();
+            
+            // Create simple console window without complex binding
+            project.BuildConsoleWindow = new BuildConsoleWindow(
+                project.Name ?? "Unknown", 
+                project.BuildOutput ?? "Waiting for build output...");
+            
+            // Update console when BuildOutput changes
+            PropertyChangedEventHandler? handler = null;
+            handler = (s, e) =>
+            {
+                if (e.PropertyName == nameof(FrontendProject.BuildOutput))
+                {
+                    project.BuildConsoleWindow?.SetOutput(project.BuildOutput ?? "");
+                }
+            };
+            
+            project.PropertyChanged += handler;
+            
+            project.BuildConsoleWindow.Closed += (s, e) =>
+            {
+                project.IsConsoleVisible = false;
+                project.PropertyChanged -= handler;
+                project.BuildConsoleWindow = null;
+            };
+            
+            project.BuildConsoleWindow.Show();
+        }
+        else
+        {
+            project.BuildConsoleWindow?.Close();
+            project.BuildConsoleWindow = null;
         }
     }
 
@@ -257,8 +323,27 @@ public partial class MainViewModel : ObservableObject
                 _processManager.Stop(service);
         }
 
+        // Stop any building FE projects
+        var buildingProjects = FrontendProjects.Where(p => p.IsBuilding).ToList();
+        foreach (var project in buildingProjects)
+        {
+            StopBuildFrontend(project);
+        }
+
+        // Dispose file watchers
+        foreach (var project in FrontendProjects)
+        {
+            try 
+            { 
+                project.FileWatcher?.Dispose();
+                project.BuildConsoleWindow?.Close();
+            } 
+            catch { }
+        }
+
         Services.Clear();
         CollectionServices.Clear();
+        FrontendProjects.Clear();
         SolutionPath = null;
         IsLoaded = false;
         LoadMenuText = "_Load Solution";
@@ -316,6 +401,17 @@ public partial class MainViewModel : ObservableObject
                 
                 Debug.WriteLine($"[LoadServices] Re-sorted with collection services on top");
             }
+
+            // 6. Detect Frontend projects
+            var feDetectStart = DateTime.Now;
+            var frontendProjects = await Task.Run(() => FrontendDetector.DetectFrontendProjects(SolutionPath!));
+            FrontendProjects.Clear();
+            foreach (var feProject in frontendProjects)
+            {
+                FrontendProjects.Add(feProject);
+                SetupFileWatcher(feProject);
+            }
+            Debug.WriteLine($"[LoadServices] Frontend detection took {(DateTime.Now - feDetectStart).TotalMilliseconds}ms, found {FrontendProjects.Count} projects");
 
             IsLoaded = true;
             LoadMenuText = "_Unload Solution";
@@ -446,6 +542,302 @@ public partial class MainViewModel : ObservableObject
     public void Cleanup()
     {
         _processManager.StopAll(Services);
+        
+        // Cleanup system monitoring
+        _systemTimer?.Stop();
+        
+        // Cleanup CPU counters
+        foreach (var counter in _cpuCounters.Values)
+        {
+            try { counter.Dispose(); } catch { }
+        }
+        _cpuCounters.Clear();
+        _lastCpuTime.Clear();
+        _lastProcessorTime.Clear();
+        
+        // Cleanup system counters
+        try { _systemCpuCounter?.Dispose(); } catch { }
+        try { _availableRamCounter?.Dispose(); } catch { }
+        
+        // Cleanup file watchers
+        foreach (var project in FrontendProjects)
+        {
+            try { project.FileWatcher?.Dispose(); } catch { }
+        }
+    }
+
+    #endregion
+
+    #region System Monitoring
+
+    private System.Windows.Threading.DispatcherTimer? _systemTimer;
+    private readonly Dictionary<int, PerformanceCounter> _cpuCounters = new();
+    private readonly Dictionary<int, DateTime> _lastCpuTime = new();
+    private readonly Dictionary<int, TimeSpan> _lastProcessorTime = new();
+    private PerformanceCounter? _systemCpuCounter;
+    private PerformanceCounter? _availableRamCounter;
+
+    private void StartSystemMonitoring()
+    {
+        try
+        {
+            Debug.WriteLine("[ServiceMonitoring] Starting system monitoring...");
+            
+            // Initialize performance counters on background thread to avoid blocking UI
+            Task.Run(() =>
+            {
+                try
+                {
+                    _systemCpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total");
+                    _availableRamCounter = new PerformanceCounter("Memory", "Available MBytes");
+                    
+                    // Initial read (first read is always 0 for CPU)
+                    _systemCpuCounter.NextValue();
+                    
+                    Debug.WriteLine("[ServiceMonitoring] Performance counters initialized");
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[ServiceMonitoring] Error initializing system counters: {ex.Message}");
+                }
+            });
+            
+            // Start timer immediately (will use counters when ready)
+            _systemTimer = new System.Windows.Threading.DispatcherTimer
+            {
+                Interval = TimeSpan.FromSeconds(2)
+            };
+            _systemTimer.Tick += UpdateServiceMetrics;
+            _systemTimer.Start();
+            
+            Debug.WriteLine("[ServiceMonitoring] Timer started successfully");
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ServiceMonitoring] Error starting monitoring: {ex.Message}");
+        }
+    }
+
+    private void UpdateServiceMetrics(object? sender, EventArgs e)
+    {
+        try
+        {
+            Debug.WriteLine("[ServiceMonitoring] UpdateServiceMetrics called");
+            
+            var runningServices = Services.Where(s => s.IsRunning && s.ProcessId > 0).ToList();
+            
+            // Clean up old process data to prevent memory leaks
+            var activeProcessIds = runningServices.Select(s => s.ProcessId).ToHashSet();
+            activeProcessIds.Add(Process.GetCurrentProcess().Id); // Add current app
+            
+            // Remove data for processes that are no longer running
+            var keysToRemove = _lastCpuTime.Keys.Where(id => !activeProcessIds.Contains(id)).ToList();
+            foreach (var key in keysToRemove)
+            {
+                _lastCpuTime.Remove(key);
+                _lastProcessorTime.Remove(key);
+                if (_cpuCounters.TryGetValue(key, out var counter))
+                {
+                    counter.Dispose();
+                    _cpuCounters.Remove(key);
+                }
+            }
+
+            double totalCpu = 0;
+            double totalRam = 0;
+
+            // Always calculate current app's resource usage first
+            try
+            {
+                var currentProcess = Process.GetCurrentProcess();
+                currentProcess.Refresh();
+                var appCpuUsage = CalculateCpuUsage(currentProcess);
+                var appRamMB = currentProcess.WorkingSet64 / (1024.0 * 1024.0);
+                
+                totalCpu += appCpuUsage;
+                totalRam += appRamMB;
+                
+                Debug.WriteLine($"[ServiceMonitoring] App usage - CPU: {appCpuUsage:F1}%, RAM: {appRamMB:F1} MB");
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine($"[ServiceMonitoring] Error calculating app usage: {ex.Message}");
+            }
+
+            // Calculate for service processes
+            foreach (var service in runningServices)
+            {
+                try
+                {
+                    var process = Process.GetProcessById(service.ProcessId);
+                    
+                    if (process != null && !process.HasExited)
+                    {
+                        process.Refresh();
+                        
+                        // Calculate CPU usage like Task Manager
+                        var cpuUsage = CalculateCpuUsage(process);
+                        service.CpuUsage = Math.Round(cpuUsage, 1);
+
+                        // Calculate RAM usage like Task Manager (Working Set)
+                        var ramMB = process.WorkingSet64 / (1024.0 * 1024.0);
+                        service.RamUsageMB = Math.Round(ramMB, 1);
+
+                        totalCpu += service.CpuUsage;
+                        totalRam += service.RamUsageMB;
+                        
+                        Debug.WriteLine($"[ServiceMonitoring] Service {service.Name} - CPU: {service.CpuUsage:F1}%, RAM: {service.RamUsageMB:F1} MB");
+                    }
+                }
+                catch (ArgumentException)
+                {
+                    // Process not found, mark as not running
+                    service.IsRunning = false;
+                    service.ProcessId = 0;
+                    service.CpuUsage = 0;
+                    service.RamUsageMB = 0;
+                }
+                catch (Exception ex)
+                {
+                    Debug.WriteLine($"[ServiceMonitoring] Error updating service {service.Name}: {ex.Message}");
+                }
+            }
+
+            CpuUsage = Math.Round(totalCpu, 1);
+            RamUsage = Math.Round(totalRam, 1);
+            RamUsageText = $"{totalRam:F0} MB";
+            
+            // Update system resources
+            UpdateSystemResources();
+            
+            Debug.WriteLine($"[ServiceMonitoring] Total - CPU: {CpuUsage:F1}%, RAM: {RamUsageText}");
+            Debug.WriteLine($"[ServiceMonitoring] System - CPU: {SystemCpuUsage:F1}%, RAM: {SystemRamText}");
+
+            // Force garbage collection occasionally when no services running
+            if (runningServices.Count == 0 && DateTime.Now.Second % 30 == 0)
+            {
+                GC.Collect();
+                GC.WaitForPendingFinalizers();
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[ServiceMonitoring] Error updating metrics: {ex.Message}");
+        }
+    }
+
+    private double CalculateCpuUsage(Process process)
+    {
+        try
+        {
+            var processId = process.Id;
+            var currentTime = DateTime.UtcNow;
+            var currentProcessorTime = process.TotalProcessorTime;
+
+            if (_lastCpuTime.ContainsKey(processId) && _lastProcessorTime.ContainsKey(processId))
+            {
+                var timeDiff = currentTime - _lastCpuTime[processId];
+                var processorTimeDiff = currentProcessorTime - _lastProcessorTime[processId];
+
+                if (timeDiff.TotalMilliseconds > 0)
+                {
+                    var cpuUsage = (processorTimeDiff.TotalMilliseconds / timeDiff.TotalMilliseconds) * 100.0 / Environment.ProcessorCount;
+                    
+                    // Update for next calculation
+                    _lastCpuTime[processId] = currentTime;
+                    _lastProcessorTime[processId] = currentProcessorTime;
+                    
+                    return Math.Max(0, Math.Min(100, cpuUsage)); // Clamp between 0-100%
+                }
+            }
+
+            // First time or no previous data
+            _lastCpuTime[processId] = currentTime;
+            _lastProcessorTime[processId] = currentProcessorTime;
+            return 0;
+        }
+        catch
+        {
+            return 0;
+        }
+    }
+
+    private void UpdateSystemResources()
+    {
+        try
+        {
+            // Update system CPU usage
+            if (_systemCpuCounter != null)
+            {
+                SystemCpuUsage = Math.Round(_systemCpuCounter.NextValue(), 1);
+            }
+
+            // Update system RAM usage (available/total in GB)
+            if (_availableRamCounter != null)
+            {
+                var availableRamMB = _availableRamCounter.NextValue();
+                var totalRamMB = GetTotalPhysicalMemory();
+                
+                var availableRamGB = availableRamMB / 1024.0;
+                var totalRamGB = totalRamMB / 1024.0;
+                
+                SystemRamText = $"{availableRamGB:F1} GB / {totalRamGB:F0} GB";
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[UpdateSystemResources] Error: {ex.Message}");
+        }
+    }
+
+    private static double GetTotalPhysicalMemory()
+    {
+        try
+        {
+            // Use WMI to get total physical memory
+            using var searcher = new System.Management.ManagementObjectSearcher("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem");
+            foreach (System.Management.ManagementObject obj in searcher.Get())
+            {
+                var totalBytes = Convert.ToUInt64(obj["TotalPhysicalMemory"]);
+                return (double)(totalBytes / (1024 * 1024)); // Convert to MB
+            }
+            return 8192; // Default 8GB if can't detect
+        }
+        catch
+        {
+            return 8192; // Default 8GB if can't detect
+        }
+    }
+
+    private static void OptimizeMemoryUsage()
+    {
+        try
+        {
+            // Set process priority to reduce resource usage
+            Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
+            
+            // Optimize GC for low latency
+            GCSettings.LatencyMode = GCLatencyMode.Interactive;
+            
+            // Set working set limits to encourage memory cleanup
+            var currentProcess = Process.GetCurrentProcess();
+            var maxWorkingSet = (IntPtr)(150 * 1024 * 1024); // 150MB limit
+            var minWorkingSet = (IntPtr)(50 * 1024 * 1024);  // 50MB minimum
+            
+            try
+            {
+                currentProcess.MaxWorkingSet = maxWorkingSet;
+                currentProcess.MinWorkingSet = minWorkingSet;
+            }
+            catch
+            {
+                // Ignore if can't set working set limits
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[OptimizeMemory] Error: {ex.Message}");
+        }
     }
 
     #endregion
@@ -491,6 +883,345 @@ public partial class MainViewModel : ObservableObject
     }
 
     private static bool CanStopAll() => true;
+
+    #endregion
+
+    #region Frontend File Watching
+
+    private void SetupFileWatcher(FrontendProject project)
+    {
+        if (string.IsNullOrEmpty(project.ProjectPath) || !Directory.Exists(project.ProjectPath))
+            return;
+
+        try
+        {
+            var watcher = new FileSystemWatcher(project.ProjectPath)
+            {
+                NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.DirectoryName,
+                IncludeSubdirectories = true,
+                EnableRaisingEvents = true
+            };
+
+            // Watch for common FE file types
+            watcher.Filters.Add("*.ts");
+            watcher.Filters.Add("*.tsx");
+            watcher.Filters.Add("*.js");
+            watcher.Filters.Add("*.jsx");
+            watcher.Filters.Add("*.vue");
+            watcher.Filters.Add("*.css");
+            watcher.Filters.Add("*.scss");
+            watcher.Filters.Add("*.sass");
+            watcher.Filters.Add("*.less");
+            watcher.Filters.Add("*.html");
+
+            // Debounce file changes (wait 2 seconds after last change)
+            System.Timers.Timer? debounceTimer = null;
+
+            void OnFileChanged(object sender, FileSystemEventArgs e)
+            {
+                // Ignore node_modules and dist/build folders
+                if (e.FullPath.Contains("node_modules") || 
+                    e.FullPath.Contains("dist") || 
+                    e.FullPath.Contains("build"))
+                    return;
+
+                // Reset debounce timer
+                debounceTimer?.Stop();
+                debounceTimer = new System.Timers.Timer(2000);
+                debounceTimer.Elapsed += (s, args) =>
+                {
+                    debounceTimer.Stop();
+                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                    {
+                        // Only update if not currently building
+                        if (!project.IsBuilding && project.BuildStatus != "Building")
+                        {
+                            project.BuildStatus = "Not Built";
+                            Debug.WriteLine($"[FileWatcher] {project.Name} changed to Not Built due to file change: {e.Name}");
+                        }
+                    });
+                };
+                debounceTimer.Start();
+            }
+
+            watcher.Changed += OnFileChanged;
+            watcher.Created += OnFileChanged;
+            watcher.Deleted += OnFileChanged;
+            watcher.Renamed += OnFileChanged;
+
+            project.FileWatcher = watcher;
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[FileWatcher] Error setting up watcher for {project.Name}: {ex.Message}");
+        }
+    }
+
+    #endregion
+
+    #region Frontend Build Commands
+
+    [RelayCommand]
+    private async Task BuildFrontendAsync(FrontendProject? project)
+    {
+        if (project == null || string.IsNullOrEmpty(project.ProjectPath))
+            return;
+
+        if (project.IsBuilding)
+        {
+            System.Windows.MessageBox.Show(
+                "Build is already in progress for this project.",
+                "Build In Progress",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        project.IsBuilding = true;
+        project.BuildStatus = "Building";
+        project.BuildProgress = 0;
+        project.BuildOutput = $"[{DateTime.Now:HH:mm:ss}] Starting build for {project.Name}...\n";
+        project.BuildCancellation = new CancellationTokenSource();
+        
+        var buildStartTime = DateTime.Now;
+
+        try
+        {
+            // Check if npm is available
+            project.BuildProgress = 5;
+            var npmCheck = new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = "/c npm --version",
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            };
+
+            using (var checkProcess = Process.Start(npmCheck))
+            {
+                if (checkProcess != null)
+                {
+                    await checkProcess.WaitForExitAsync(project.BuildCancellation.Token);
+                    if (checkProcess.ExitCode != 0)
+                    {
+                        project.BuildOutput += "[ERROR] npm is not installed or not in PATH\n";
+                        project.BuildStatus = "Failed";
+                        project.IsBuilding = false;
+                        return;
+                    }
+                }
+            }
+
+            // Run npm install first (if node_modules doesn't exist)
+            var nodeModulesPath = Path.Combine(project.ProjectPath, "node_modules");
+            if (!Directory.Exists(nodeModulesPath))
+            {
+                project.BuildProgress = 10;
+                project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Running npm install...\n";
+                
+                var installProcess = new ProcessStartInfo
+                {
+                    FileName = "cmd.exe",
+                    Arguments = "/c npm install",
+                    WorkingDirectory = project.ProjectPath,
+                    RedirectStandardOutput = true,
+                    RedirectStandardError = true,
+                    UseShellExecute = false,
+                    CreateNoWindow = true,
+                    StandardOutputEncoding = System.Text.Encoding.UTF8,
+                    StandardErrorEncoding = System.Text.Encoding.UTF8
+                };
+
+                using var install = Process.Start(installProcess);
+                if (install != null)
+                {
+                    project.BuildProcess = install;
+
+                    install.OutputDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrEmpty(e.Data))
+                        {
+                            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                            {
+                                project.BuildOutput += e.Data + "\n";
+                            });
+                        }
+                    };
+
+                    install.ErrorDataReceived += (s, e) =>
+                    {
+                        if (!string.IsNullOrEmpty(e.Data))
+                        {
+                            System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                            {
+                                project.BuildOutput += e.Data + "\n";
+                            });
+                        }
+                    };
+
+                    install.BeginOutputReadLine();
+                    install.BeginErrorReadLine();
+                    await install.WaitForExitAsync(project.BuildCancellation.Token);
+
+                    if (install.ExitCode != 0)
+                    {
+                        project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] npm install failed\n";
+                        project.BuildStatus = "Failed";
+                        project.IsBuilding = false;
+                        return;
+                    }
+                }
+            }
+
+            // Determine build command based on project name
+            string buildCommand;
+            if (project.Name?.Contains("Staff", StringComparison.OrdinalIgnoreCase) == true)
+            {
+                // Staff needs to build common-lib first
+                buildCommand = "chcp 65001 >nul && npm run build:common-lib && npm run build";
+                project.BuildProgress = 30;
+            }
+            else
+            {
+                // Inmate and External just need regular build
+                buildCommand = "chcp 65001 >nul && npm run build";
+                project.BuildProgress = 50;
+            }
+
+            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Running {buildCommand}...\n";
+
+            var buildProcess = new ProcessStartInfo
+            {
+                FileName = "cmd.exe",
+                Arguments = $"/c {buildCommand}",
+                WorkingDirectory = project.ProjectPath,
+                RedirectStandardOutput = true,
+                RedirectStandardError = true,
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                StandardOutputEncoding = System.Text.Encoding.UTF8,
+                StandardErrorEncoding = System.Text.Encoding.UTF8
+            };
+
+            using var build = Process.Start(buildProcess);
+            if (build != null)
+            {
+                project.BuildProcess = build;
+
+                build.OutputDataReceived += (s, e) =>
+                {
+                    if (!string.IsNullOrEmpty(e.Data))
+                    {
+                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                        {
+                            project.BuildOutput += e.Data + "\n";
+                        });
+                    }
+                };
+
+                build.ErrorDataReceived += (s, e) =>
+                {
+                    if (!string.IsNullOrEmpty(e.Data))
+                    {
+                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
+                        {
+                            project.BuildOutput += e.Data + "\n";
+                        });
+                    }
+                };
+
+                build.BeginOutputReadLine();
+                build.BeginErrorReadLine();
+                await build.WaitForExitAsync(project.BuildCancellation.Token);
+
+                if (build.ExitCode == 0)
+                {
+                    project.BuildProgress = 100;
+                    project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ✅ Build completed successfully!\n";
+                    project.BuildStatus = "Success";
+                    project.LastBuildTime = DateTime.Now;
+                    project.BuildDuration = DateTime.Now - buildStartTime;
+                }
+                else
+                {
+                    project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ❌ Build failed with exit code {build.ExitCode}\n";
+                    project.BuildStatus = "Failed";
+                    project.BuildDuration = DateTime.Now - buildStartTime;
+                }
+            }
+        }
+        catch (OperationCanceledException)
+        {
+            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ⚠️ Build cancelled by user\n";
+            project.BuildStatus = "Cancelled";
+        }
+        catch (Exception ex)
+        {
+            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ❌ Exception: {ex.Message}\n";
+            project.BuildStatus = "Failed";
+        }
+        finally
+        {
+            project.IsBuilding = false;
+            project.BuildProcess = null;
+            project.BuildCancellation?.Dispose();
+            project.BuildCancellation = null;
+        }
+    }
+
+    [RelayCommand]
+    private void StopBuildFrontend(FrontendProject? project)
+    {
+        if (project == null || !project.IsBuilding)
+            return;
+
+        try
+        {
+            // Cancel the build
+            project.BuildCancellation?.Cancel();
+
+            // Kill the process if it's still running
+            if (project.BuildProcess != null && !project.BuildProcess.HasExited)
+            {
+                project.BuildProcess.Kill(true); // Kill entire process tree
+            }
+
+            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Build stopped by user\n";
+
+            // Close console window if it's open
+            if (project.IsConsoleVisible && project.BuildConsoleWindow != null)
+            {
+                project.BuildConsoleWindow.Close();
+                project.BuildConsoleWindow = null;
+                project.IsConsoleVisible = false;
+            }
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[StopBuild] Error: {ex.Message}");
+        }
+    }
+
+    [RelayCommand]
+    private async Task BuildAllFrontendAsync()
+    {
+        if (FrontendProjects.Count == 0)
+        {
+            System.Windows.MessageBox.Show(
+                "No frontend projects found.",
+                "Build All",
+                System.Windows.MessageBoxButton.OK,
+                System.Windows.MessageBoxImage.Information);
+            return;
+        }
+
+        var tasks = FrontendProjects.Select(p => BuildFrontendAsync(p));
+        await Task.WhenAll(tasks);
+    }
 
     #endregion
 
