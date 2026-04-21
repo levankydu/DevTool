@@ -33,6 +33,15 @@ namespace PathwayDevTool.Models
         [ObservableProperty]
         private bool? isInCollection = false;
 
+        [ObservableProperty]
+        private double cpuUsage = 0.0;
+
+        [ObservableProperty]
+        private double ramUsageMB = 0.0;
+
+        [ObservableProperty]
+        private int port = 0;
+
         public ConsoleWindow? ConsoleWindow { get; set; }
 
     }

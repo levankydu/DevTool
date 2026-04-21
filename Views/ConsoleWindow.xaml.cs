@@ -5,10 +5,13 @@ namespace PathwayDevTool.Views
 {
     public partial class ConsoleWindow : Window
     {
+        public bool IsClosed { get; private set; }
+
         public ConsoleWindow(Microservice service)
         {
             InitializeComponent();
             DataContext = service;
+            Closed += (s, e) => IsClosed = true;
         }
 
         // Called after content is rendered — scroll to end so latest log is visible
