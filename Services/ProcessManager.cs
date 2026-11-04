@@ -1,8 +1,10 @@
+using Avalonia.Threading;
 using PathwayDevTool.Models;
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.IO;
 using System.Net.Sockets;
+using System.Runtime.InteropServices;
 using System.Text;
 using System.Text.Json;
 using System.Text.Json.Nodes;
@@ -10,17 +12,11 @@ using System.Text.RegularExpressions;
 
 namespace PathwayDevTool.Services;
 
-/// <summary>
-/// Owns the lifecycle of running processes: build, start, stop, monitor output.
-/// All state is private; callers only interact via async methods/events.
-/// </summary>
 public class ProcessManager
 {
-    // One CancellationTokenSource per service name
     private readonly ConcurrentDictionary<string, CancellationTokenSource> _cancellations = new();
-
-    // One StringBuilder buffer per service for thread-safe output accumulation
     private readonly ConcurrentDictionary<string, StringBuilder> _outputBuffers = new();
+    private readonly IDialogService _dialog;
 
     private static readonly Regex SslPortRegex = new(@"""sslPort""\s*:\s*(\d+)", RegexOptions.Compiled);
     private static readonly Regex IntegratedSecurityRegex = new(@"Integrated Security=\w+", RegexOptions.Compiled);
@@ -32,23 +28,23 @@ public class ProcessManager
     private const int WaitForPortTimeoutSeconds = 30;
     private const int PortCheckIntervalMs = 100;
 
-    // ── Public API ─────────────────────────────────────────────────────────────
-
     public event Action<Microservice, string>? OutputReceived;
     public event Action<Microservice>? ProcessExited;
+
+    public ProcessManager(IDialogService dialog)
+    {
+        _dialog = dialog;
+    }
 
     public void Stop(Microservice service)
     {
         if (!service.IsRunning) return;
-
-        try { service.Process?.Kill(true); }
-        catch { }
-
+        try { service.Process?.Kill(true); } catch { }
         service.IsRunning = false;
         service.ProcessId = 0;
         service.Process = null;
+        service.Port = 0;
         service.IsConsoleVisible = false;
-
         if (_cancellations.TryRemove(service.Name ?? "", out var cts))
             cts.Cancel();
     }
@@ -57,16 +53,12 @@ public class ProcessManager
     {
         foreach (var svc in services.Where(s => s.IsRunning).ToList())
             Stop(svc);
-
         foreach (var cts in _cancellations.Values)
             cts.Cancel();
         _cancellations.Clear();
     }
 
-    // Services không cần SQL check
-    private static readonly HashSet<string> NoSqlKeywords =
-        ["SignalR", "Ocelot", "Gateway", "Web"];
-
+    private static readonly HashSet<string> NoSqlKeywords = ["SignalR", "Ocelot", "Gateway", "Web"];
     private static bool NeedsSqlCheck(Microservice svc) =>
         !NoSqlKeywords.Any(k => svc.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true);
 
@@ -84,8 +76,9 @@ public class ProcessManager
 
             if (await IsPortOpenAsync("localhost", port, 200))
             {
-                ShowMessage($"Service '{svc.Name}' cannot start. Port {port} is already in use.",
-                    "Service Start Failed", System.Windows.MessageBoxImage.Warning);
+                await _dialog.ShowMessageAsync(
+                    $"Service '{svc.Name}' cannot start. Port {port} is already in use.",
+                    "Service Start Failed", MessageIcon.Warning);
                 return;
             }
 
@@ -97,8 +90,9 @@ public class ProcessManager
             var process = await buildTask;
             if (process == null)
             {
-                ShowMessage($"Service '{svc.Name}' failed to build.", "Service Start Failed",
-                    System.Windows.MessageBoxImage.Warning);
+                await _dialog.ShowMessageAsync(
+                    $"Service '{svc.Name}' failed to build.",
+                    "Service Start Failed", MessageIcon.Warning);
                 return;
             }
 
@@ -106,8 +100,9 @@ public class ProcessManager
             catch (Exception sqlEx)
             {
                 SafeKill(process);
-                ShowMessage($"Failed to connect to SQL for '{svc.Name}':\n\n{sqlEx.Message}",
-                    "SQL Connection Failed", System.Windows.MessageBoxImage.Warning);
+                await _dialog.ShowMessageAsync(
+                    $"Failed to connect to SQL for '{svc.Name}':\n\n{sqlEx.Message}",
+                    "SQL Connection Failed", MessageIcon.Warning);
                 return;
             }
 
@@ -123,14 +118,16 @@ public class ProcessManager
             if (!started)
             {
                 SafeKill(process);
-                ShowMessage($"Service '{svc.Name}' failed to start.", "Service Start Failed",
-                    System.Windows.MessageBoxImage.Warning);
+                await _dialog.ShowMessageAsync(
+                    $"Service '{svc.Name}' failed to start.",
+                    "Service Start Failed", MessageIcon.Warning);
                 return;
             }
 
             svc.IsRunning = true;
             svc.Process = process;
             svc.ProcessId = process.Id;
+            svc.Port = port;
         }
         catch (OperationCanceledException)
         {
@@ -139,7 +136,7 @@ public class ProcessManager
         catch (Exception ex)
         {
             SafeKill(svc.Process);
-            ShowMessage(ex.Message, "Service Start Failed", System.Windows.MessageBoxImage.Warning);
+            await _dialog.ShowMessageAsync(ex.Message, "Service Start Failed", MessageIcon.Warning);
         }
         finally
         {
@@ -152,18 +149,16 @@ public class ProcessManager
 
     private void AttachDataReceivedHandlers(Process process, Microservice svc, CancellationTokenSource cts)
     {
-        process.OutputDataReceived += (sender, e) =>
+        process.OutputDataReceived += (_, e) =>
         {
             if (cts.Token.IsCancellationRequested || e.Data == null) return;
             AppendOutput(svc, $"[{DateTime.Now:HH:mm:ss}] {e.Data}");
         };
-
-        process.ErrorDataReceived += (sender, e) =>
+        process.ErrorDataReceived += (_, e) =>
         {
             if (cts.Token.IsCancellationRequested || e.Data == null) return;
             AppendOutput(svc, $"[{DateTime.Now:HH:mm:ss}] [ERROR] {e.Data}");
         };
-
         process.BeginOutputReadLine();
         process.BeginErrorReadLine();
     }
@@ -177,48 +172,33 @@ public class ProcessManager
 
             lock (sb)
             {
-                // Limit buffer size to prevent memory issues
-                if (sb.Length > 1_000_000) // 1MB limit
-                {
-                    sb.Clear();
-                    sb.AppendLine("[Buffer cleared - too large]");
-                }
+                if (sb.Length > 1_000_000) { sb.Clear(); sb.AppendLine("[Buffer cleared - too large]"); }
                 sb.AppendLine(line);
             }
 
-            System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 try
                 {
-                    if (_outputBuffers.TryGetValue(name, out var buf))
+                    if (!_outputBuffers.TryGetValue(name, out var buf)) return;
+                    string output;
+                    lock (buf)
                     {
-                        string output;
-                        lock (buf)
+                        output = buf.ToString();
+                        if (output.Length > 50_000)
                         {
-                            output = buf.ToString();
-
-                            if (output.Length > 50_000)
-                            {
-                                output = output.Substring(output.Length - 50_000);
-                                var firstNewline = output.IndexOf('\n');
-                                if (firstNewline > 0)
-                                    output = output.Substring(firstNewline + 1);
-                                output = "[...truncated...]\n" + output;
-                            }
+                            output = output[^50_000..];
+                            var idx = output.IndexOf('\n');
+                            if (idx > 0) output = output[(idx + 1)..];
+                            output = "[...truncated...]\n" + output;
                         }
-                        OutputReceived?.Invoke(svc, output);
                     }
+                    OutputReceived?.Invoke(svc, output);
                 }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[AppendOutput] Error invoking OutputReceived: {ex.Message}");
-                }
+                catch (Exception ex) { Debug.WriteLine($"[AppendOutput] {ex.Message}"); }
             });
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[AppendOutput] Error: {ex.Message}");
-        }
+        catch (Exception ex) { Debug.WriteLine($"[AppendOutput] Error: {ex.Message}"); }
     }
 
     private Task<Process?> StartDotnetProcessAsync(Microservice svc, int port, CancellationTokenSource buildCts)
@@ -229,17 +209,12 @@ public class ProcessManager
         var projectName = Path.GetFileNameWithoutExtension(svc.ProjectPath);
         var buildDir = Path.Combine(projectDir, "bin", "Debug");
 
-        // Check if we can skip build and use existing binary
         if (BuildProjectAsync(svc.ProjectPath, buildDir, buildCts.Token))
         {
             var process = StartProcessWithBinary(projectDir, buildDir, projectName, port);
-            if (process != null)
-            {
-                return Task.FromResult<Process?>(process);
-            }
+            if (process != null) return Task.FromResult<Process?>(process);
         }
 
-        // Need to build - use dotnet run (auto build + start)
         var psi = new ProcessStartInfo("dotnet", "run --no-launch-profile")
         {
             WorkingDirectory = projectDir,
@@ -256,53 +231,40 @@ public class ProcessManager
 
         var runProcess = Process.Start(psi);
 
-        // Update connection strings after build completes
         if (runProcess != null)
-        {
-            _ = Task.Run(async () =>
-            {
-                await Task.Delay(3000); // Wait for build to complete
-                UpdateConnectionStrings(buildDir);
-            });
-        }
+            _ = Task.Run(async () => { await Task.Delay(3000); UpdateConnectionStrings(buildDir); });
 
         return Task.FromResult(runProcess);
     }
 
     private static bool BuildProjectAsync(string projectPath, string buildPath, CancellationToken token)
     {
-        var projectFile = new FileInfo(projectPath);
         var projectDir = Path.GetDirectoryName(projectPath)!;
         var outputDll = Path.Combine(buildPath, Path.GetFileNameWithoutExtension(projectPath) + ".dll");
 
         if (File.Exists(outputDll))
         {
             var dllInfo = new FileInfo(outputDll);
+            var newestSource = Directory.GetFiles(projectDir, "*.cs", SearchOption.AllDirectories)
+                .Where(f => !f.Contains(Path.DirectorySeparatorChar + "bin" + Path.DirectorySeparatorChar)
+                         && !f.Contains(Path.DirectorySeparatorChar + "obj" + Path.DirectorySeparatorChar))
+                .Select(f => new FileInfo(f))
+                .MaxBy(f => f.LastWriteTime);
 
-            // Check if any source file is newer than the built DLL
-            var sourceFiles = Directory.GetFiles(projectDir, "*.cs", SearchOption.AllDirectories)
-                .Where(f => !f.Contains("\\bin\\") && !f.Contains("\\obj\\")) // Exclude build artifacts
-                .Select(f => new FileInfo(f));
-
-            var newestSourceFile = sourceFiles
-                .OrderByDescending(f => f.LastWriteTime)
-                .FirstOrDefault();
-
-            // If DLL is newer than all source files, skip build
-            if (newestSourceFile != null && dllInfo.LastWriteTime > newestSourceFile.LastWriteTime.AddSeconds(2))
+            if (newestSource != null && dllInfo.LastWriteTime > newestSource.LastWriteTime.AddSeconds(2))
             {
                 UpdateConnectionStrings(buildPath);
                 return true;
             }
         }
-
-        // Need to build
-        return true; // Will be handled by dotnet run
+        return true;
     }
 
     private static Process? StartProcessWithBinary(string projectDir, string buildDir, string projectName, int port)
     {
-        var exePath = Directory.EnumerateFiles(buildDir, $"{projectName}.exe", SearchOption.AllDirectories).FirstOrDefault();
+        var exeName = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+            ? $"{projectName}.exe" : projectName;
+        var exePath = Directory.EnumerateFiles(buildDir, exeName, SearchOption.AllDirectories).FirstOrDefault();
         var dllPath = Directory.EnumerateFiles(buildDir, $"{projectName}.dll", SearchOption.AllDirectories).FirstOrDefault();
 
         var psi = new ProcessStartInfo
@@ -320,9 +282,7 @@ public class ProcessManager
         };
 
         if (!string.IsNullOrEmpty(exePath) && File.Exists(exePath))
-        {
             psi.FileName = exePath;
-        }
         else if (!string.IsNullOrEmpty(dllPath) && File.Exists(dllPath))
         {
             psi.FileName = "dotnet";
@@ -345,18 +305,13 @@ public class ProcessManager
             cts.Cancel();
             _cancellations.TryRemove(svc.Name ?? "", out _);
 
-            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 svc.IsRunning = false;
                 svc.IsStarting = false;
                 svc.ProcessId = 0;
+                svc.Port = 0;
                 svc.Process = null;
-
-                if (svc.ConsoleWindow != null)
-                {
-                    svc.ConsoleWindow.Close();
-                    svc.ConsoleWindow = null;
-                }
             });
 
             ProcessExited?.Invoke(svc);
@@ -365,37 +320,19 @@ public class ProcessManager
 
     private static void SafeKill(Process? process)
     {
-        try { if (process is { HasExited: false }) process.Kill(true); }
-        catch { }
+        try { if (process is { HasExited: false }) process.Kill(true); } catch { }
     }
 
-    private static async Task<bool> WaitForPortAsync(
-        Process process, string? serviceName, int port, CancellationToken token)
+    private static async Task<bool> WaitForPortAsync(Process process, string? name, int port, CancellationToken token)
     {
-        var startTime = DateTime.Now;
-
+        var start = DateTime.Now;
         while (!token.IsCancellationRequested)
         {
-            if (process.HasExited)
-            {
-                Debug.WriteLine($"[{serviceName}] Process crashed (Exit code: {process.ExitCode})");
-                return false;
-            }
-
-            if (await IsPortOpenAsync("localhost", port))
-            {
-                Debug.WriteLine($"[{serviceName}] Port {port} is now open!");
-                return true;
-            }
-
+            if (process.HasExited) return false;
+            if (await IsPortOpenAsync("localhost", port)) return true;
             try { await Task.Delay(PortCheckIntervalMs, token); }
             catch (OperationCanceledException) { return false; }
-
-            if ((DateTime.Now - startTime).TotalSeconds >= WaitForPortTimeoutSeconds)
-            {
-                Debug.WriteLine($"[{serviceName}] Timeout waiting for port {port}");
-                return false;
-            }
+            if ((DateTime.Now - start).TotalSeconds >= WaitForPortTimeoutSeconds) return false;
         }
         return false;
     }
@@ -417,27 +354,19 @@ public class ProcessManager
     public static int GetPortFromLaunchSettings(string? projectPath)
     {
         if (string.IsNullOrEmpty(projectPath)) return DefaultPort;
+        if (_portCache.TryGetValue(projectPath, out var cached)) return cached;
 
-        if (_portCache.TryGetValue(projectPath, out var cachedPort))
-            return cachedPort;
-
-        var launchSettingsPath = Path.Combine(
-            Path.GetDirectoryName(projectPath)!, "Properties", "launchSettings.json");
-
-        if (!File.Exists(launchSettingsPath))
-        {
-            _portCache[projectPath] = DefaultPort;
-            return DefaultPort;
-        }
+        var settingsPath = Path.Combine(Path.GetDirectoryName(projectPath)!, "Properties", "launchSettings.json");
+        if (!File.Exists(settingsPath)) { _portCache[projectPath] = DefaultPort; return DefaultPort; }
 
         try
         {
-            var json = File.ReadAllText(launchSettingsPath);
+            var json = File.ReadAllText(settingsPath);
             var match = SslPortRegex.Match(json);
-            if (match.Success && int.TryParse(match.Groups[1].Value, out var port))
+            if (match.Success && int.TryParse(match.Groups[1].Value, out var p))
             {
-                _portCache[projectPath] = port;
-                return port;
+                _portCache[projectPath] = p;
+                return p;
             }
         }
         catch { }
@@ -451,85 +380,41 @@ public class ProcessManager
         try
         {
             var files = Directory.GetFiles(buildBasePath, "appsettings.Development.json", SearchOption.TopDirectoryOnly);
-            Debug.WriteLine($"[UpdateConnectionStrings] Found {files.Length} files in {buildBasePath}");
-
             foreach (var filePath in files)
             {
                 try
                 {
-                    Debug.WriteLine($"[UpdateConnectionStrings] Processing {filePath}");
                     var content = File.ReadAllText(filePath);
+                    var opts = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+                    var doc = JsonDocument.Parse(content, opts);
 
-                    var options = new JsonDocumentOptions
-                    {
-                        CommentHandling = JsonCommentHandling.Skip,
-                        AllowTrailingCommas = true
-                    };
+                    if (!doc.RootElement.TryGetProperty("ConnectionStrings", out var cs) ||
+                        !cs.TryGetProperty("DefaultConnection", out var prop)) continue;
 
-                    var doc = JsonDocument.Parse(content, options);
-                    var root = doc.RootElement;
-
-                    if (!root.TryGetProperty("ConnectionStrings", out var connStrings) ||
-                        !connStrings.TryGetProperty("DefaultConnection", out var connStrProp))
-                    {
-                        Debug.WriteLine($"[UpdateConnectionStrings] No ConnectionStrings found in {filePath}");
-                        continue;
-                    }
-
-                    var originalConnStr = connStrProp.GetString() ?? "";
-                    Debug.WriteLine($"[UpdateConnectionStrings] Original: {originalConnStr}");
-
-                    var connStr = originalConnStr;
-
-                    // Remove User ID and Password
+                    var connStr = prop.GetString() ?? "";
                     connStr = UserIdRegex.Replace(connStr, "");
                     connStr = PasswordRegex.Replace(connStr, "");
-
-                    // Add/Update Integrated Security
                     if (!connStr.Contains("Integrated Security", StringComparison.OrdinalIgnoreCase))
                         connStr += ";Integrated Security=true";
                     else
                         connStr = IntegratedSecurityRegex.Replace(connStr, "Integrated Security=true");
-
-                    // Add/Update Max Pool Size
                     if (!connStr.Contains("Max Pool Size", StringComparison.OrdinalIgnoreCase))
                         connStr += ";Max Pool Size=5";
                     else
                         connStr = MaxPoolSizeRegex.Replace(connStr, "Max Pool Size=5");
-
-                    // Add TrustServerCertificate for SSL bypass
                     if (!connStr.Contains("TrustServerCertificate", StringComparison.OrdinalIgnoreCase))
                         connStr += ";TrustServerCertificate=true";
-
-                    // Clean up multiple semicolons
                     connStr = Regex.Replace(connStr, ";+", ";").Trim(';');
 
-                    Debug.WriteLine($"[UpdateConnectionStrings] Modified: {connStr}");
-
-                    // Parse again with comments to preserve structure
-                    var node = JsonNode.Parse(content, null, options)!;
+                    var node = JsonNode.Parse(content, null, opts)!;
                     node["ConnectionStrings"]!["DefaultConnection"] = connStr;
-
-                    var jsonOutput = node.ToJsonString(new JsonSerializerOptions { WriteIndented = true });
-                    File.WriteAllText(filePath, jsonOutput);
-
-                    Debug.WriteLine($"[UpdateConnectionStrings] Updated {filePath} successfully");
+                    File.WriteAllText(filePath, node.ToJsonString(new JsonSerializerOptions { WriteIndented = true }));
                 }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[UpdateConnectionStrings] Error processing {filePath}: {ex.Message}");
-                }
+                catch (Exception ex) { Debug.WriteLine($"[UpdateConnectionStrings] {ex.Message}"); }
             }
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[UpdateConnectionStrings] Error in {buildBasePath}: {ex.Message}");
-        }
+        catch (Exception ex) { Debug.WriteLine($"[UpdateConnectionStrings] {ex.Message}"); }
     }
-
-    private static void ShowMessage(string message, string caption, System.Windows.MessageBoxImage icon)
-        => System.Windows.MessageBox.Show(message, caption,
-            System.Windows.MessageBoxButton.OK, icon);
 
     public static void AttachExitHandlerToExistingProcess(Process process, Microservice service, CancellationTokenSource cts)
     {
@@ -537,13 +422,12 @@ public class ProcessManager
         process.Exited += (_, _) =>
         {
             cts.Cancel();
-            System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+            Dispatcher.UIThread.Post(() =>
             {
                 service.IsRunning = false;
                 service.ProcessId = 0;
+                service.Port = 0;
                 service.Process = null;
-                service.ConsoleWindow?.Close();
-                service.ConsoleWindow = null;
             });
         };
     }

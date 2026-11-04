@@ -1,0 +1,887 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:conv="clr-namespace:PathwayDevTool.Converters"
+             x:Class="PathwayDevTool.Views.MainView"
+             x:CompileBindings="False"
+             x:Name="Root"
+             Background="Transparent">
+
+    <UserControl.Resources>
+        <conv:InverseBoolConverter x:Key="InverseBoolConverter"/>
+        <conv:TimeAgoConverter x:Key="TimeAgoConverter"/>
+        <conv:BuildTimeAgoConverter x:Key="BuildTimeAgoConverter"/>
+    </UserControl.Resources>
+
+    <Grid ColumnDefinitions="252,*">
+
+        <!-- ============================================================
+             SIDEBAR
+             ============================================================ -->
+        <Border Grid.Column="0"
+                Background="{DynamicResource SidebarBackgroundBrush}"
+                BorderBrush="{DynamicResource StrokeSubtleBrush}"
+                BorderThickness="0,0,1,0">
+            <Grid RowDefinitions="Auto,*,Auto" Margin="12,18,12,14">
+
+                <!-- Brand -->
+                <Grid Grid.Row="0" ColumnDefinitions="Auto,*" Margin="8,0,8,22">
+                    <Border Width="34" Height="34" CornerRadius="9" Background="{StaticResource BrandGradient}">
+                        <TextBlock Text="P" FontSize="19" FontWeight="Bold"
+                                   Foreground="#07151C"
+                                   HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center">
+                        <TextBlock Text="Pathway" FontSize="15" FontWeight="SemiBold"/>
+                        <TextBlock Text="Dev Tool" FontSize="11" Classes="caption"/>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Navigation -->
+                <StackPanel Grid.Row="1">
+                    <TextBlock Text="WORKSPACE" Classes="section" Margin="10,0,0,8"/>
+                    <ListBox x:Name="NavList" Classes="nav"
+                             SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
+
+                        <ListBoxItem>
+                            <Panel>
+                                <Border Width="3" Height="16" CornerRadius="2"
+                                        Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        Margin="-10,0,0,0" IsHitTestVisible="False"
+                                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Path Data="{StaticResource IconGrid}"
+                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
+                                          StrokeThickness="1.6" Width="17" Height="17"
+                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="Services" Margin="10,0,0,0"
+                                               VerticalAlignment="Center" FontWeight="Medium"
+                                               Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                    <Border Grid.Column="2" Classes="badge">
+                                        <TextBlock Text="{Binding TotalServicesCount}"/>
+                                    </Border>
+                                </Grid>
+                            </Panel>
+                        </ListBoxItem>
+
+                        <ListBoxItem>
+                            <Panel>
+                                <Border Width="3" Height="16" CornerRadius="2"
+                                        Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        Margin="-10,0,0,0" IsHitTestVisible="False"
+                                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Path Data="{StaticResource IconPlay}"
+                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
+                                          StrokeThickness="1.6" Width="17" Height="17"
+                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="Running" Margin="10,0,0,0"
+                                               VerticalAlignment="Center" FontWeight="Medium"
+                                               Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                    <Border Grid.Column="2" Classes="badge">
+                                        <TextBlock Text="{Binding RunningServicesCount}"/>
+                                    </Border>
+                                </Grid>
+                            </Panel>
+                        </ListBoxItem>
+
+                        <ListBoxItem>
+                            <Panel>
+                                <Border Width="3" Height="16" CornerRadius="2"
+                                        Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        Margin="-10,0,0,0" IsHitTestVisible="False"
+                                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Path Data="{StaticResource IconLayers}"
+                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
+                                          StrokeThickness="1.6" Width="17" Height="17"
+                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="Frontend" Margin="10,0,0,0"
+                                               VerticalAlignment="Center" FontWeight="Medium"
+                                               Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                    <Border Grid.Column="2" Classes="badge">
+                                        <TextBlock Text="{Binding FrontendProjects.Count}"/>
+                                    </Border>
+                                </Grid>
+                            </Panel>
+                        </ListBoxItem>
+
+                        <ListBoxItem>
+                            <Panel>
+                                <Border Width="3" Height="16" CornerRadius="2"
+                                        Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        Margin="-10,0,0,0" IsHitTestVisible="False"
+                                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
+                                <Grid ColumnDefinitions="Auto,*">
+                                    <Path Data="{StaticResource IconSettings}"
+                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
+                                          StrokeThickness="1.6" Width="17" Height="17"
+                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="Settings" Margin="10,0,0,0"
+                                               VerticalAlignment="Center" FontWeight="Medium"
+                                               Foreground="{Binding $parent[ListBoxItem].Foreground}"/>
+                                </Grid>
+                            </Panel>
+                        </ListBoxItem>
+                    </ListBox>
+                </StackPanel>
+
+                <!-- Footer -->
+                <StackPanel Grid.Row="2" Spacing="10">
+                    <Border Classes="card" Padding="12,11" CornerRadius="8">
+                        <StackPanel Spacing="5">
+                            <TextBlock Text="SOLUTION" Classes="section"/>
+                            <TextBlock Text="{Binding SolutionPath, FallbackValue='No solution loaded', TargetNullValue='No solution loaded'}"
+                                       FontSize="12" FontWeight="Medium"
+                                       TextTrimming="CharacterEllipsis" MaxLines="2"
+                                       ToolTip.Tip="{Binding SolutionPath}"/>
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Ellipse Classes="dot" Width="6" Height="6"
+                                         Classes.running="{Binding HasAnyRunning}"/>
+                                <TextBlock Text="{Binding ServicesSummary}" Classes="caption"/>
+                            </StackPanel>
+                            <Button Classes="secondary action"
+                                    HorizontalAlignment="Stretch"
+                                    Margin="0,6,0,0"
+                                    Command="{Binding LoadCommand}"
+                                    Content="{Binding LoadActionText}"/>
+                        </StackPanel>
+                    </Border>
+
+                    <Grid ColumnDefinitions="*,Auto" Margin="2,0,2,0">
+                        <Button Classes="ghost action" Content="About"
+                                HorizontalAlignment="Left"
+                                Command="{Binding AboutCommand}"/>
+                        <Button Grid.Column="1" Classes="ghost icon"
+                                Command="{Binding ExitCommand}" ToolTip.Tip="Exit">
+                            <Path Data="{StaticResource IconPower}"
+                                  Stroke="{Binding $parent[Button].Foreground}"
+                                  StrokeThickness="1.6" Width="16" Height="16"
+                                  Stretch="Uniform"/>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- ============================================================
+             MAIN CONTENT
+             ============================================================ -->
+        <Grid Grid.Column="1" RowDefinitions="Auto,Auto,*" Margin="26,20,26,24">
+
+            <!-- Top bar -->
+            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
+                <StackPanel Spacing="1" VerticalAlignment="Center">
+                    <TextBlock Text="{Binding PageTitle}" Classes="h1" FontSize="21"
+                               TextTrimming="CharacterEllipsis"/>
+                    <TextBlock Text="{Binding PageSubtitle}" Classes="caption"
+                               TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                    <Border Classes="pill" IsVisible="{Binding ShowPageCounter}">
+                        <TextBlock Text="{Binding PageCounterText}"/>
+                    </Border>
+
+                    <!-- Search -->
+                    <Grid Width="240" IsVisible="{Binding IsServicePage}">
+                        <TextBox x:Name="SearchBox" Classes="search"
+                                 Text="{Binding SearchText, Mode=TwoWay}"
+                                 PlaceholderText="Search services"/>
+                        <Path Data="{StaticResource IconSearch}"
+                              Stroke="{DynamicResource TextTertiaryBrush}"
+                              StrokeThickness="1.5" Width="15" Height="15"
+                              Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
+                              Margin="11,0,0,0" IsHitTestVisible="False"/>
+                        <Button Classes="search-clear"
+                                Command="{Binding ClearSearchCommand}"
+                                IsVisible="{Binding HasSearchText}"
+                                ToolTip.Tip="Clear search">
+                            <Path Data="{StaticResource IconClose}"
+                                  Stroke="{DynamicResource TextTertiaryBrush}"
+                                  StrokeThickness="1.5" Width="10" Height="10"
+                                  Stretch="Uniform"/>
+                        </Button>
+                    </Grid>
+
+                    <!-- Collection actions -->
+                    <Button Classes="primary"
+                            IsVisible="{Binding IsServicePage}"
+                            Command="{Binding RunCollectionCommand}"
+                            ToolTip.Tip="Start every service in the collection">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <Path Data="{StaticResource IconPlay}"
+                                  Fill="{Binding $parent[Button].Foreground}"
+                                  Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <TextBlock Text="Run collection"
+                                       Foreground="{Binding $parent[Button].Foreground}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <Button Classes="danger-subtle"
+                            IsVisible="{Binding IsServicePage}"
+                            Command="{Binding StopCollectionCommand}"
+                            ToolTip.Tip="Stop every service in the collection">
+                        <StackPanel Orientation="Horizontal" Spacing="7">
+                            <Path Data="{StaticResource IconStop}"
+                                  Fill="{Binding $parent[Button].Foreground}"
+                                  Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <TextBlock Text="Stop all"
+                                       Foreground="{Binding $parent[Button].Foreground}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+
+            <!-- Metrics -->
+            <Grid Grid.Row="1" ColumnDefinitions="*,*,*,*" Margin="0,0,0,18"
+                  IsVisible="{Binding IsServicePage}">
+
+                <!-- Services CPU -->
+                <Border Grid.Column="0" Classes="card" Padding="15,13" Margin="0,0,12,0">
+                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*">
+                        <Border Width="38" Height="38" CornerRadius="9"
+                                Background="{DynamicResource AccentSubtleBrush}" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconCpu}"
+                                  Stroke="{DynamicResource AccentBrush}"
+                                  StrokeThickness="1.6" Width="18" Height="18"
+                                  Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Services CPU" Classes="caption"/>
+                            <TextBlock Text="{Binding CpuUsage, StringFormat='{}{0:F1}%'}" Classes="metric"/>
+                        </StackPanel>
+                        <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0"
+                                     MinWidth="0"
+                                     Minimum="0" Maximum="100" Value="{Binding CpuUsage}"/>
+                    </Grid>
+                </Border>
+
+                <!-- Services RAM -->
+                <Border Grid.Column="1" Classes="card" Padding="15,13" Margin="0,0,12,0">
+                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*">
+                        <Border Width="38" Height="38" CornerRadius="9"
+                                Background="{DynamicResource WarningSubtleBrush}" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconMemory}"
+                                  Stroke="{DynamicResource WarningBrush}"
+                                  StrokeThickness="1.6" Width="18" Height="18"
+                                  Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Services RAM" Classes="caption"/>
+                            <TextBlock Text="{Binding RamUsageText}" Classes="metric"/>
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="Across running services"
+                                   Classes="caption" Margin="0,10,0,0"/>
+                    </Grid>
+                </Border>
+
+                <!-- System CPU -->
+                <Border Grid.Column="2" Classes="card" Padding="15,13" Margin="0,0,12,0">
+                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*">
+                        <Border Width="38" Height="38" CornerRadius="9"
+                                Background="{DynamicResource SuccessSubtleBrush}" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconMonitor}"
+                                  Stroke="{DynamicResource SuccessBrush}"
+                                  StrokeThickness="1.6" Width="18" Height="18"
+                                  Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="System CPU" Classes="caption"/>
+                            <TextBlock Text="{Binding SystemCpuUsage, StringFormat='{}{0:F1}%'}" Classes="metric"/>
+                        </StackPanel>
+                        <ProgressBar Grid.Row="1" Grid.ColumnSpan="2" Margin="0,10,0,0"
+                                     MinWidth="0"
+                                     Minimum="0" Maximum="100" Value="{Binding SystemCpuUsage}"
+                                     Foreground="{DynamicResource SuccessBrush}"/>
+                    </Grid>
+                </Border>
+
+                <!-- Available RAM -->
+                <Border Grid.Column="3" Classes="card" Padding="15,13">
+                    <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*">
+                        <Border Width="38" Height="38" CornerRadius="9"
+                                Background="{DynamicResource ControlFillBrush}" VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconDatabase}"
+                                  Stroke="{DynamicResource TextSecondaryBrush}"
+                                  StrokeThickness="1.6" Width="18" Height="18"
+                                  Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
+                            <TextBlock Text="Available RAM" Classes="caption"/>
+                            <TextBlock Text="{Binding SystemRamText}" Classes="metric-sm"/>
+                        </StackPanel>
+                        <TextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="System memory"
+                                   Classes="caption" Margin="0,10,0,0"/>
+                    </Grid>
+                </Border>
+            </Grid>
+
+            <!-- Page content -->
+            <Grid x:Name="PageHost" Grid.Row="2">
+                <Grid>
+
+                        <!-- ================= SERVICES ================= -->
+                        <Grid IsVisible="{Binding IsServicesPage}">
+                            <Border Classes.card="{Binding HasStoppedServices}" ClipToBounds="True">
+                                <Grid>
+                            <DataGrid ItemsSource="{Binding StoppedServices}"
+                                      IsVisible="{Binding HasStoppedServices}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      Sorting="ServicesDataGrid_Sorting">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="SERVICE" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                    <Ellipse Classes="dot" Margin="0,0,12,0"/>
+                                                    <StackPanel Grid.Column="1" Spacing="1">
+                                                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                                                   FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                                        <TextBlock Text="{Binding RelativeFolderPath}" Classes="caption"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   ToolTip.Tip="{Binding ProjectPath}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="PORT" Width="88">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding ConfiguredPort}" Classes="mono"
+                                                           Foreground="{DynamicResource TextSecondaryBrush}"
+                                                           HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="ACTIONS" Width="Auto">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Center" Spacing="8">
+                                                    <Button Classes="action icon ghost"
+                                                            Classes.in-collection="{Binding IsInCollection}"
+                                                            Command="{Binding DataContext.ToggleCollectionCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="{Binding CollectionActionTooltip}">
+                                                        <Panel>
+                                                            <Path Data="{StaticResource IconPlus}"
+                                                                  Stroke="{Binding $parent[Button].Foreground}"
+                                                                  StrokeThickness="1.5" Width="12" Height="12"
+                                                                  Stretch="Uniform"
+                                                                  IsVisible="{Binding IsInCollection, Converter={StaticResource InverseBoolConverter}}"/>
+                                                            <Border Width="10" Height="1.6" CornerRadius="0.8"
+                                                                    Background="{Binding $parent[Button].Foreground}"
+                                                                    HorizontalAlignment="Center"
+                                                                    VerticalAlignment="Center"
+                                                                    IsVisible="{Binding IsInCollection}"/>
+                                                        </Panel>
+                                                    </Button>
+
+                                                    <Button Classes="action success-subtle"
+                                                            MinWidth="112"
+                                                            IsEnabled="{Binding CanToggle}"
+                                                            Command="{Binding DataContext.ToggleCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}">
+                                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                                            <Path Data="{StaticResource IconPlay}"
+                                                                  Fill="{Binding $parent[Button].Foreground}"
+                                                                  Width="10" Height="10" Stretch="Uniform"
+                                                                  VerticalAlignment="Center"/>
+                                                            <TextBlock Text="{Binding RunButtonText}"
+                                                                       Foreground="{Binding $parent[Button].Foreground}"
+                                                                       VerticalAlignment="Center"/>
+                                                        </StackPanel>
+                                                    </Button>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <StackPanel IsVisible="{Binding HasStoppedServices, Converter={StaticResource InverseBoolConverter}}"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Spacing="8" MaxWidth="380">
+                                <Border Width="52" Height="52" CornerRadius="14"
+                                        Background="{DynamicResource ControlFillBrush}"
+                                        HorizontalAlignment="Center">
+                                    <Path Data="{StaticResource IconGrid}"
+                                          Stroke="{DynamicResource TextTertiaryBrush}"
+                                          StrokeThickness="1.6" Width="22" Height="22"
+                                          Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="No services to show" FontSize="15" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding StoppedEmptyText}" Classes="caption"
+                                           TextAlignment="Center" TextWrapping="Wrap"/>
+                                <Button Classes="secondary action" Content="Load solution"
+                                        Command="{Binding LoadCommand}"
+                                        IsVisible="{Binding IsLoaded, Converter={StaticResource InverseBoolConverter}}"
+                                        HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                            </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= RUNNING ================= -->
+                        <Grid IsVisible="{Binding IsRunningPage}">
+                            <Border Classes.card="{Binding HasRunningServices}" ClipToBounds="True">
+                                <Grid>
+                            <DataGrid ItemsSource="{Binding RunningServices}"
+                                      IsVisible="{Binding HasRunningServices}"
+                                      AutoGenerateColumns="False"
+                                      IsReadOnly="True"
+                                      ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                                      Sorting="RunningDataGrid_Sorting">
+                                <DataGrid.Columns>
+                                    <DataGridTemplateColumn Header="SERVICE" Width="*">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                    <Ellipse Classes="dot running" Margin="0,0,12,0"/>
+                                                    <StackPanel Grid.Column="1" Spacing="1">
+                                                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                                                   FontWeight="SemiBold"/>
+                                                        <TextBlock Text="{Binding RelativeFolderPath}" Classes="caption"
+                                                                   TextTrimming="CharacterEllipsis"
+                                                                   ToolTip.Tip="{Binding ProjectPath}"/>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="PID" Width="104">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="4"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding ProcessId}" Classes="mono"
+                                                               VerticalAlignment="Center"/>
+                                                    <Button Classes="ghost copy-value"
+                                                            Tag="pid"
+                                                            Click="CopyValue_Click"
+                                                            AutomationProperties.Name="Copy PID"
+                                                            ToolTip.Tip="Copy PID">
+                                                        <Panel Width="12" Height="12">
+                                                            <Path x:Name="CopyGlyph"
+                                                                  Data="{StaticResource IconCopy}"
+                                                                  Stroke="{Binding $parent[Button].Foreground}"
+                                                                  StrokeThickness="1.5" Width="12" Height="12"
+                                                                  Stretch="Uniform"/>
+                                                            <Path x:Name="CheckGlyph"
+                                                                  Data="{StaticResource IconCheck}"
+                                                                  Stroke="{DynamicResource SuccessBrush}"
+                                                                  StrokeThickness="1.8" Width="12" Height="12"
+                                                                  Stretch="Uniform" IsVisible="False"/>
+                                                        </Panel>
+                                                    </Button>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="CPU" Width="88">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding CpuUsage, StringFormat='{}{0:F1}%'}"
+                                                           Classes="mono" HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="RAM" Width="108">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <TextBlock Text="{Binding RamUsageMB, StringFormat='{}{0:F0} MB'}"
+                                                           Classes="mono" HorizontalAlignment="Right"
+                                                           VerticalAlignment="Center"/>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="PORT" Width="104">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal" Spacing="4"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Center">
+                                                    <TextBlock Text="{Binding Port}" Classes="mono"
+                                                               VerticalAlignment="Center"/>
+                                                    <Button Classes="ghost copy-value"
+                                                            Tag="port"
+                                                            Click="CopyValue_Click"
+                                                            AutomationProperties.Name="Copy port"
+                                                            ToolTip.Tip="Copy port">
+                                                        <Panel Width="12" Height="12">
+                                                            <Path x:Name="CopyGlyph"
+                                                                  Data="{StaticResource IconCopy}"
+                                                                  Stroke="{Binding $parent[Button].Foreground}"
+                                                                  StrokeThickness="1.5" Width="12" Height="12"
+                                                                  Stretch="Uniform"/>
+                                                            <Path x:Name="CheckGlyph"
+                                                                  Data="{StaticResource IconCheck}"
+                                                                  Stroke="{DynamicResource SuccessBrush}"
+                                                                  StrokeThickness="1.8" Width="12" Height="12"
+                                                                  Stretch="Uniform" IsVisible="False"/>
+                                                        </Panel>
+                                                    </Button>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+
+                                    <DataGridTemplateColumn Header="ACTIONS" Width="148">
+                                        <DataGridTemplateColumn.CellTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Orientation="Horizontal"
+                                                            HorizontalAlignment="Right"
+                                                            VerticalAlignment="Center" Spacing="6">
+                                                    <Button Classes="action icon ghost"
+                                                            Command="{Binding DataContext.OpenWebCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Open in browser">
+                                                        <Path Data="{StaticResource IconGlobe}"
+                                                              Stroke="{Binding $parent[Button].Foreground}"
+                                                              StrokeThickness="1.5" Width="14" Height="14"
+                                                              Stretch="Uniform"/>
+                                                    </Button>
+
+                                                    <Button Classes="action icon ghost"
+                                                            Command="{Binding DataContext.ShowConsoleWindowCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Show live console">
+                                                        <Path Data="{StaticResource IconTerminal}"
+                                                              Stroke="{Binding $parent[Button].Foreground}"
+                                                              StrokeThickness="1.5" Width="14" Height="14"
+                                                              Stretch="Uniform"/>
+                                                    </Button>
+
+                                                    <Button Classes="action icon ghost"
+                                                            Command="{Binding DataContext.ToggleCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Stop this service">
+                                                        <Path Data="{StaticResource IconStop}"
+                                                              Fill="{DynamicResource DangerTextBrush}"
+                                                              Width="11" Height="11" Stretch="Uniform"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </DataGridTemplateColumn.CellTemplate>
+                                    </DataGridTemplateColumn>
+                                </DataGrid.Columns>
+                            </DataGrid>
+
+                            <StackPanel IsVisible="{Binding HasRunningServices, Converter={StaticResource InverseBoolConverter}}"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Spacing="8" MaxWidth="380">
+                                <Border Width="52" Height="52" CornerRadius="14"
+                                        Background="{DynamicResource SuccessSubtleBrush}"
+                                        HorizontalAlignment="Center">
+                                    <Path Data="{StaticResource IconPlay}"
+                                          Stroke="{DynamicResource SuccessBrush}"
+                                          StrokeThickness="1.6" Width="22" Height="22"
+                                          Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="Nothing running" FontSize="15" FontWeight="SemiBold"
+                                           HorizontalAlignment="Center"/>
+                                <TextBlock Text="{Binding RunningEmptyText}" Classes="caption"
+                                           TextAlignment="Center" TextWrapping="Wrap"/>
+                            </StackPanel>
+                                </Grid>
+                            </Border>
+                        </Grid>
+
+                        <!-- ================= FRONTEND ================= -->
+                        <Grid IsVisible="{Binding IsFrontendPage}">
+                            <ScrollViewer IsVisible="{Binding HasFrontendProjects}">
+                                <ItemsControl ItemsSource="{Binding FrontendProjects}" Margin="0,0,0,8">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel Orientation="Horizontal"/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <Border Classes="card inner" Width="320" Margin="0,0,12,12" Padding="14">
+                                                <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+
+                                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                                        <Border Width="30" Height="30" CornerRadius="8"
+                                                                Background="{DynamicResource AccentSubtleBrush}"
+                                                                VerticalAlignment="Center">
+                                                            <Path Data="{StaticResource IconLayers}"
+                                                                  Stroke="{DynamicResource AccentBrush}"
+                                                                  StrokeThickness="1.5" Width="15" Height="15"
+                                                                  Stretch="Uniform" HorizontalAlignment="Center"
+                                                                  VerticalAlignment="Center"/>
+                                                        </Border>
+                                                        <StackPanel Grid.Column="1" Margin="9,0,8,0"
+                                                                    VerticalAlignment="Center" Spacing="1">
+                                                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                                                       FontWeight="SemiBold"
+                                                                       TextTrimming="CharacterEllipsis"/>
+                                                            <TextBlock Text="{Binding RelativeProjectPath}" Classes="caption"
+                                                                       TextTrimming="CharacterEllipsis"
+                                                                       ToolTip.Tip="{Binding ProjectPath}"/>
+                                                        </StackPanel>
+                                                        <Border Grid.Column="2" Classes="pill"
+                                                                Classes.success="{Binding IsSuccess}"
+                                                                Classes.failed="{Binding HasFailed}"
+                                                                Classes.building="{Binding IsBuilding}"
+                                                                Classes.cancelled="{Binding IsCancelled}">
+                                                            <TextBlock Text="{Binding BuildStatus}"/>
+                                                        </Border>
+                                                    </Grid>
+
+                                                    <ProgressBar Grid.Row="1" Margin="0,12,0,0"
+                                                                 MinWidth="0"
+                                                                 Minimum="0" Maximum="100"
+                                                                 Value="{Binding BuildProgress}"
+                                                                 IsVisible="{Binding IsBuilding}"/>
+
+                                                    <Grid Grid.Row="2" ColumnDefinitions="*,*" Margin="0,12,0,0">
+                                                        <StackPanel Spacing="2">
+                                                            <TextBlock Text="Last build" Classes="caption"/>
+                                                            <TextBlock Text="{Binding LastBuildTime, Converter={StaticResource BuildTimeAgoConverter}}"
+                                                                       FontSize="12"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                        </StackPanel>
+                                                        <StackPanel Grid.Column="1" Spacing="2">
+                                                            <TextBlock Text="Duration" Classes="caption"/>
+                                                            <TextBlock Text="{Binding BuildDuration, Converter={StaticResource TimeAgoConverter}}"
+                                                                       FontSize="12"
+                                                                       Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                                        </StackPanel>
+                                                    </Grid>
+
+                                                    <StackPanel Grid.Row="3" Orientation="Horizontal"
+                                                                Spacing="6" Margin="0,12,0,0">
+                                                        <Button Classes="action success-subtle"
+                                                                Command="{Binding DataContext.BuildFrontendCommand, ElementName=Root}"
+                                                                CommandParameter="{Binding}"
+                                                                IsVisible="{Binding IsBuilding, Converter={StaticResource InverseBoolConverter}}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Data="{StaticResource IconBox}"
+                                                                      Stroke="{Binding $parent[Button].Foreground}"
+                                                                      StrokeThickness="1.5" Width="13" Height="13"
+                                                                      Stretch="Uniform" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="Build"
+                                                                           Foreground="{Binding $parent[Button].Foreground}"
+                                                                           VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+
+                                                        <Button Classes="action"
+                                                                Command="{Binding DataContext.ShowFrontendConsoleWindowCommand, ElementName=Root}"
+                                                                CommandParameter="{Binding}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Data="{StaticResource IconTerminal}"
+                                                                      Stroke="{Binding $parent[Button].Foreground}"
+                                                                      StrokeThickness="1.5" Width="13" Height="13"
+                                                                      Stretch="Uniform" VerticalAlignment="Center"/>
+                                                                <TextBlock Text="Console"
+                                                                           Foreground="{Binding $parent[Button].Foreground}"
+                                                                           VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+
+                                                        <Button Classes="action danger-subtle"
+                                                                Command="{Binding DataContext.StopBuildFrontendCommand, ElementName=Root}"
+                                                                CommandParameter="{Binding}"
+                                                                IsVisible="{Binding IsBuilding}">
+                                                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                                                <Path Data="{StaticResource IconStop}"
+                                                                      Fill="{Binding $parent[Button].Foreground}"
+                                                                      Width="10" Height="10" Stretch="Uniform"
+                                                                      VerticalAlignment="Center"/>
+                                                                <TextBlock Text="Stop"
+                                                                           Foreground="{Binding $parent[Button].Foreground}"
+                                                                           VerticalAlignment="Center"/>
+                                                            </StackPanel>
+                                                        </Button>
+                                                    </StackPanel>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                            </ScrollViewer>
+
+                            <StackPanel IsVisible="{Binding HasFrontendProjects, Converter={StaticResource InverseBoolConverter}}"
+                                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                                        Spacing="8" MaxWidth="440">
+                                <Border Width="52" Height="52" CornerRadius="14"
+                                        Background="{DynamicResource ControlFillBrush}"
+                                        HorizontalAlignment="Center">
+                                    <Path Data="{StaticResource IconLayers}"
+                                          Stroke="{DynamicResource TextTertiaryBrush}"
+                                          StrokeThickness="1.6" Width="22" Height="22"
+                                          Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                </Border>
+                                <TextBlock Text="No frontend projects detected" FontSize="15"
+                                           FontWeight="SemiBold" HorizontalAlignment="Center"/>
+                                <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap"
+                                           Text="Expected at src/Web/Staff, src/Web/Inmate and src/Web/External/Web.External — each with NewApp/package.json and a build script."/>
+                            </StackPanel>
+                        </Grid>
+
+                        <!-- ================= SETTINGS ================= -->
+                        <ScrollViewer IsVisible="{Binding IsSettingsPage}"
+                                      HorizontalScrollBarVisibility="Disabled">
+                            <StackPanel HorizontalAlignment="Stretch"
+                                        Margin="0,0,0,24" Spacing="16">
+
+                                <Border Classes="card inner" Padding="18">
+                                    <StackPanel Spacing="14">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Border Width="32" Height="32" CornerRadius="8"
+                                                    Background="{DynamicResource AccentSubtleBrush}"
+                                                    VerticalAlignment="Center">
+                                                <Path Data="{StaticResource IconSettings}"
+                                                      Stroke="{DynamicResource AccentBrush}"
+                                                      StrokeThickness="1.5" Width="16" Height="16"
+                                                      Stretch="Uniform" HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                                                        VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock Text="Workspace" FontSize="15" FontWeight="SemiBold"/>
+                                                <TextBlock Text="Startup behavior and local data."
+                                                           Classes="caption"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Text="Remember last solution path" FontSize="13"/>
+                                                <TextBlock Text="Reload the previous workspace automatically on startup."
+                                                           Classes="caption"/>
+                                            </StackPanel>
+                                            <ToggleSwitch Grid.Column="1" IsChecked="{Binding SaveRecentPaths}"
+                                                          OnContent="On" OffContent="Off"
+                                                          VerticalAlignment="Center"/>
+                                        </Grid>
+
+                                        <Border Height="1" Background="{DynamicResource StrokeSubtleBrush}"/>
+
+                                        <Grid ColumnDefinitions="*,Auto">
+                                            <StackPanel Spacing="3">
+                                                <TextBlock Text="App data" FontSize="13"/>
+                                                <TextBlock Text="{Binding AppDataPath}" Classes="caption mono"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="{Binding AppDataPath}"/>
+                                            </StackPanel>
+                                            <Button Grid.Column="1" Classes="secondary action"
+                                                    Margin="16,0,0,0" VerticalAlignment="Center"
+                                                    Command="{Binding OpenAppDataFolderCommand}">
+                                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                                    <Path Data="{StaticResource IconFolder}"
+                                                          Stroke="{Binding $parent[Button].Foreground}"
+                                                          StrokeThickness="1.5" Width="13" Height="13"
+                                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                                    <TextBlock Text="Open folder"
+                                                               Foreground="{Binding $parent[Button].Foreground}"
+                                                               VerticalAlignment="Center"/>
+                                                </StackPanel>
+                                            </Button>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Classes="card inner" Padding="18">
+                                    <StackPanel Spacing="14">
+                                        <Grid ColumnDefinitions="Auto,*">
+                                            <Border Width="32" Height="32" CornerRadius="8"
+                                                    Background="{DynamicResource AccentSubtleBrush}"
+                                                    VerticalAlignment="Center">
+                                                <Path Data="{StaticResource IconTerminal}"
+                                                      Stroke="{DynamicResource AccentBrush}"
+                                                      StrokeThickness="1.5" Width="16" Height="16"
+                                                      Stretch="Uniform" HorizontalAlignment="Center"
+                                                      VerticalAlignment="Center"/>
+                                            </Border>
+                                            <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                                                        VerticalAlignment="Center" Spacing="1">
+                                                <TextBlock Text="Keyboard shortcuts" FontSize="15"
+                                                           FontWeight="SemiBold"/>
+                                                <TextBlock Text="Work without leaving the keyboard."
+                                                           Classes="caption"/>
+                                            </StackPanel>
+                                        </Grid>
+
+                                        <Grid ColumnDefinitions="150,*">
+                                            <Border Classes="keycap" HorizontalAlignment="Left">
+                                                <TextBlock Text="Ctrl + O" Classes="mono"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="Load or unload the solution"
+                                                       Classes="subtitle" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="150,*">
+                                            <Border Classes="keycap" HorizontalAlignment="Left">
+                                                <TextBlock Text="Ctrl + F" Classes="mono"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="Focus the service search box"
+                                                       Classes="subtitle" VerticalAlignment="Center"/>
+                                        </Grid>
+                                        <Grid ColumnDefinitions="150,*">
+                                            <Border Classes="keycap" HorizontalAlignment="Left">
+                                                <TextBlock Text="Esc" Classes="mono"/>
+                                            </Border>
+                                            <TextBlock Grid.Column="1" Text="Clear the service search"
+                                                       Classes="subtitle" VerticalAlignment="Center"/>
+                                        </Grid>
+                                    </StackPanel>
+                                </Border>
+
+                                <Border Classes="card inner" Padding="18">
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <Border Width="32" Height="32" CornerRadius="8"
+                                                Background="{DynamicResource ControlFillBrush}"
+                                                VerticalAlignment="Center">
+                                            <Path Data="{StaticResource IconMonitor}"
+                                                  Stroke="{DynamicResource TextSecondaryBrush}"
+                                                  StrokeThickness="1.5" Width="16" Height="16"
+                                                  Stretch="Uniform" HorizontalAlignment="Center"
+                                                  VerticalAlignment="Center"/>
+                                        </Border>
+                                        <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                                                    VerticalAlignment="Center" Spacing="2">
+                                            <TextBlock Text="Pathway Dev Tool" FontSize="15"
+                                                       FontWeight="SemiBold"/>
+                                            <TextBlock Text="{Binding AppVersion, StringFormat='Version {0}'}"
+                                                       Classes="caption"/>
+                                            <TextBlock Text="Microservice workspace for local development."
+                                                       Classes="caption"/>
+                                        </StackPanel>
+                                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                                    VerticalAlignment="Center">
+                                            <Button Classes="secondary action" Content="About"
+                                                    Command="{Binding AboutCommand}"/>
+                                            <Button Classes="danger-subtle action" Content="Exit"
+                                                    Command="{Binding ExitCommand}"/>
+                                        </StackPanel>
+                                    </Grid>
+                                </Border>
+                            </StackPanel>
+                        </ScrollViewer>
+                    </Grid>
+                </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

@@ -1,3 +1,4 @@
+using Avalonia.Threading;
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
 using Microsoft.Data.SqlClient;
@@ -9,14 +10,12 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Diagnostics;
 using System.IO;
-using System.Management;
 using System.Net.NetworkInformation;
 using System.Net.Sockets;
 using System.Runtime;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Text.RegularExpressions;
-using System.Windows.Data;
-using System.Windows.Forms;
-using System.Windows.Input;
 
 namespace PathwayDevTool.ViewModels;
 
@@ -27,6 +26,8 @@ public partial class MainViewModel : ObservableObject
     private readonly IProjectDetector _detector;
     private readonly SettingsService _settings;
     private readonly ProcessManager _processManager;
+    private readonly IDialogService _dialog;
+    private readonly ISystemMonitor _sysMonitor;
 
     #endregion
 
@@ -38,67 +39,116 @@ public partial class MainViewModel : ObservableObject
     [ObservableProperty] private string loadMenuText = "_Load Solution";
     [ObservableProperty] private bool saveRecentPaths = true;
     [ObservableProperty] private int selectedTabIndex;
-
     [ObservableProperty] private double cpuUsage;
     [ObservableProperty] private double ramUsage;
     [ObservableProperty] private string ramUsageText = "0 MB";
     [ObservableProperty] private double systemCpuUsage;
     [ObservableProperty] private string systemRamText = "0 GB / 0 GB";
+    [ObservableProperty] private int runningServicesCount;
+    [ObservableProperty] private int stoppedServicesCount;
+    [ObservableProperty] private string? lastPath;
+    [ObservableProperty] private string searchText = string.Empty;
 
     public ObservableCollection<Microservice> Services { get; } = [];
+    public ObservableCollection<Microservice> RunningServices { get; } = [];
+    public ObservableCollection<Microservice> StoppedServices { get; } = [];
     public ObservableCollection<FrontendProject> FrontendProjects { get; } = [];
+    public ObservableCollection<Microservice> CollectionServices { get; } = [];
 
-    private readonly CollectionViewSource _runningServicesSource;
-    private readonly CollectionViewSource _stoppedServicesSource;
+    public IDialogService DialogService => _dialog;
 
-    public ICollectionView RunningServicesView => _runningServicesSource.View;
-    public ICollectionView StoppedServicesView => _stoppedServicesSource.View;
+    // ===== Presentation helpers =====
 
-    public ICommand ShowConsoleCommand { get; }
-    public ICommand ShowFrontendConsoleCommand { get; }
+    public string AppDataPath => _settings.AppDataPath;
+    public string AppVersion => typeof(MainViewModel).Assembly.GetName().Version?.ToString(3) ?? "1.0.0";
+
+    public bool IsServicesPage => SelectedTabIndex == 0;
+    public bool IsRunningPage => SelectedTabIndex == 1;
+    public bool IsFrontendPage => SelectedTabIndex == 2;
+    public bool IsSettingsPage => SelectedTabIndex == 3;
+    public bool IsServicePage => IsServicesPage || IsRunningPage;
+    public bool IsNotSettingsPage => !IsSettingsPage;
+
+    public string PageTitle => SelectedTabIndex switch
+    {
+        0 => "Services",
+        1 => "Running services",
+        2 => "Frontend builds",
+        _ => "Settings"
+    };
+
+    public string PageSubtitle => SelectedTabIndex switch
+    {
+        0 => IsLoaded
+            ? "Launch services and quick starts."
+            : "Load a solution to get started.",
+        1 => "Live processes and resource usage.",
+        2 => "Build and watch the React frontends of the loaded solution.",
+        _ => "Workspace preferences, shortcuts and application information."
+    };
+
+    public string PageCounterText => SelectedTabIndex switch
+    {
+        0 => $"{RunningServicesCount} running \u00b7 {StoppedServicesCount} stopped",
+        1 => $"{RunningServicesCount} running",
+        2 => $"{FrontendProjects.Count} projects",
+        _ => string.Empty
+    };
+
+    public bool ShowPageCounter => !IsSettingsPage;
+
+    public bool HasStoppedServices => StoppedServices.Count > 0;
+    public bool HasRunningServices => RunningServices.Count > 0;
+    public bool HasFrontendProjects => FrontendProjects.Count > 0;
+    public bool HasAnyRunning => RunningServicesCount > 0;
+    public bool HasSearchText => !string.IsNullOrWhiteSpace(SearchText);
+    public int TotalServicesCount => Services.Count;
+
+    public string StoppedEmptyText => string.IsNullOrWhiteSpace(SearchText)
+        ? "Load a solution folder to discover services."
+        : $"No services match \u201c{SearchText}\u201d.";
+
+    public string RunningEmptyText => string.IsNullOrWhiteSpace(SearchText)
+        ? "Start a service from the Services page to see it here."
+        : $"No running services match \u201c{SearchText}\u201d.";
+
+    public string LoadActionText => IsLoaded ? "Unload solution" : "Load solution";
+
+    public string ServicesSummary => $"{RunningServicesCount} running \u00b7 {StoppedServicesCount} stopped";
+
+    #endregion
+
+    #region Console Window Management
+
+    private readonly Dictionary<string, ConsoleWindow> _consoleWindows = new();
+    private readonly Dictionary<string, BuildConsoleWindow> _buildConsoleWindows = new();
 
     #endregion
 
     #region Constructor
 
-    public MainViewModel(IProjectDetector detector, SettingsService settings, ProcessManager processManager)
+    public MainViewModel(
+        IProjectDetector detector,
+        SettingsService settings,
+        ProcessManager processManager,
+        IDialogService dialog,
+        ISystemMonitor sysMonitor)
     {
         _detector = detector;
         _settings = settings;
         _processManager = processManager;
-
-        CollectionServices = [];
-
-        _runningServicesSource = new CollectionViewSource { Source = Services };
-        _runningServicesSource.Filter += static (s, e) =>
-            e.Accepted = e.Item is Microservice svc && svc.IsRunning;
-
-        _stoppedServicesSource = new CollectionViewSource { Source = Services };
-        _stoppedServicesSource.Filter += static (s, e) =>
-            e.Accepted = e.Item is Microservice svc && !svc.IsRunning;
+        _dialog = dialog;
+        _sysMonitor = sysMonitor;
 
         Services.CollectionChanged += Services_CollectionChanged;
 
-        // Subscribe to process output
         _processManager.OutputReceived += OnOutputReceived;
-        _processManager.ProcessExited += _ => RefreshViews();
+        _processManager.ProcessExited += OnProcessExited;
 
-        // Load settings asynchronously to avoid blocking UI thread
-        System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(async () =>
-        {
-            await LoadSettingsAsync();
-        }));
+        Dispatcher.UIThread.Post(async () => await LoadSettingsAsync());
 
-        ShowConsoleCommand = new RelayCommand<Microservice>(ShowConsole);
-        ShowFrontendConsoleCommand = new RelayCommand<FrontendProject>(ShowFrontendConsole);
+        Dispatcher.UIThread.Post(() => StartSystemMonitoring(), DispatcherPriority.Background);
 
-        // Delay system monitoring start to improve startup time
-        System.Windows.Application.Current.Dispatcher.BeginInvoke(new Action(() =>
-        {
-            StartSystemMonitoring();
-        }), System.Windows.Threading.DispatcherPriority.Background);
-
-        // Memory optimization
         OptimizeMemoryUsage();
     }
 
@@ -106,22 +156,14 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            var sw = Stopwatch.StartNew();
-            Debug.WriteLine("[LoadSettings] Starting...");
-            
-            // Load settings on background thread
-            var (saveRecent, lastPath) = await Task.Run(() => 
+            var (saveRecent, lastPath) = await Task.Run(() =>
                 (_settings.LoadSaveRecentPaths(), _settings.LoadLastPath()));
 
             SaveRecentPaths = saveRecent;
 
-            Debug.WriteLine($"[LoadSettings] Settings loaded in {sw.ElapsedMilliseconds}ms");
-
-            // Auto-load last solution (keep original behavior)
             if (SaveRecentPaths && !string.IsNullOrEmpty(lastPath))
             {
                 SolutionPath = lastPath;
-                Debug.WriteLine($"[LoadSettings] Auto-loading solution: {lastPath}");
                 await LoadServicesAsync();
             }
         }
@@ -138,83 +180,139 @@ public partial class MainViewModel : ObservableObject
     private void ShowConsole(Microservice? service)
     {
         if (service == null) return;
-
         service.IsConsoleVisible = !service.IsConsoleVisible;
 
         if (service.IsConsoleVisible && service.ProcessId > 0)
         {
-            service.ConsoleWindow?.Close();
-            service.ConsoleWindow = new ConsoleWindow(service);
-            service.ConsoleWindow.Closed += (s, e) =>
+            if (_consoleWindows.TryGetValue(service.Name ?? "", out var existing))
+            {
+                existing.Show();
+                return;
+            }
+            var window = new ConsoleWindow(service);
+            window.Closed += (_, _) =>
             {
                 service.IsConsoleVisible = false;
-                service.ConsoleWindow = null;
+                _consoleWindows.Remove(service.Name ?? "");
             };
-            service.ConsoleWindow.Show();
+            _consoleWindows[service.Name ?? ""] = window;
+            window.Show();
         }
         else
         {
-            service.ConsoleWindow?.Close();
-            service.ConsoleWindow = null;
+            if (_consoleWindows.TryGetValue(service.Name ?? "", out var window))
+            {
+                window.Close();
+                _consoleWindows.Remove(service.Name ?? "");
+            }
         }
     }
 
     private void ShowFrontendConsole(FrontendProject? project)
     {
         if (project == null) return;
-
         project.IsConsoleVisible = !project.IsConsoleVisible;
 
         if (project.IsConsoleVisible)
         {
-            project.BuildConsoleWindow?.Close();
-            
-            // Create simple console window without complex binding
-            project.BuildConsoleWindow = new BuildConsoleWindow(
-                project.Name ?? "Unknown", 
-                project.BuildOutput ?? "Waiting for build output...");
-            
-            // Update console when BuildOutput changes
+            if (_buildConsoleWindows.TryGetValue(project.Name ?? "", out var existing))
+            {
+                existing.Show();
+                return;
+            }
+
+            var window = new BuildConsoleWindow(project.Name ?? "Unknown", project.BuildOutput ?? "");
+
             PropertyChangedEventHandler? handler = null;
-            handler = (s, e) =>
+            handler = (_, e) =>
             {
                 if (e.PropertyName == nameof(FrontendProject.BuildOutput))
-                {
-                    project.BuildConsoleWindow?.SetOutput(project.BuildOutput ?? "");
-                }
+                    window.SetOutput(project.BuildOutput ?? "");
             };
-            
             project.PropertyChanged += handler;
-            
-            project.BuildConsoleWindow.Closed += (s, e) =>
+
+            window.Closed += (_, _) =>
             {
                 project.IsConsoleVisible = false;
                 project.PropertyChanged -= handler;
-                project.BuildConsoleWindow = null;
+                _buildConsoleWindows.Remove(project.Name ?? "");
             };
-            
-            project.BuildConsoleWindow.Show();
+            _buildConsoleWindows[project.Name ?? ""] = window;
+            window.Show();
         }
         else
         {
-            project.BuildConsoleWindow?.Close();
-            project.BuildConsoleWindow = null;
+            if (_buildConsoleWindows.TryGetValue(project.Name ?? "", out var window))
+            {
+                window.Close();
+                _buildConsoleWindows.Remove(project.Name ?? "");
+            }
         }
     }
 
     private void OnOutputReceived(Microservice service, string output)
     {
         service.ConsoleOutput = output;
-        service.ConsoleWindow?.ScrollToEnd();
+        if (_consoleWindows.TryGetValue(service.Name ?? "", out var window))
+            window.ScrollToEnd();
+    }
+
+    private void OnProcessExited(Microservice svc)
+    {
+        Dispatcher.UIThread.Post(() =>
+        {
+            if (_consoleWindows.TryGetValue(svc.Name ?? "", out var window))
+            {
+                window.Close();
+                _consoleWindows.Remove(svc.Name ?? "");
+            }
+            RefreshViews();
+        });
     }
 
     private void RefreshViews()
     {
-        System.Windows.Application.Current?.Dispatcher.Invoke(() =>
+        Dispatcher.UIThread.Post(() =>
         {
-            _runningServicesSource.View.Refresh();
-            _stoppedServicesSource.View.Refresh();
+            var term = SearchText.Trim();
+
+            bool Matches(Microservice svc) =>
+                term.Length == 0
+                || (svc.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
+                || (svc.ProjectPath?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false);
+
+            var visible = Services
+                .Where(Matches)
+                .OrderByDescending(s => s.IsInCollection)
+                .ThenBy(s => s.Name)
+                .ToList();
+
+            RunningServices.Clear();
+            StoppedServices.Clear();
+            foreach (var svc in visible)
+            {
+                if (svc.IsRunning) RunningServices.Add(svc);
+                else StoppedServices.Add(svc);
+            }
+
+            RunningServicesCount = Services.Count(s => s.IsRunning);
+            StoppedServicesCount = Services.Count(s => !s.IsRunning);
+
+            NotifyStateChanged();
         });
+    }
+
+    private void NotifyStateChanged()
+    {
+        OnPropertyChanged(nameof(HasStoppedServices));
+        OnPropertyChanged(nameof(HasRunningServices));
+        OnPropertyChanged(nameof(HasFrontendProjects));
+        OnPropertyChanged(nameof(HasAnyRunning));
+        OnPropertyChanged(nameof(TotalServicesCount));
+        OnPropertyChanged(nameof(StoppedEmptyText));
+        OnPropertyChanged(nameof(RunningEmptyText));
+        OnPropertyChanged(nameof(ServicesSummary));
+        OnPropertyChanged(nameof(PageCounterText));
     }
 
     #endregion
@@ -225,11 +323,7 @@ public partial class MainViewModel : ObservableObject
     {
         if (e.NewItems != null)
             foreach (Microservice svc in e.NewItems)
-            {
                 svc.PropertyChanged += Service_PropertyChanged;
-                svc.PropertyChanged += Service_ConsoleVisibility_PropertyChanged;
-            }
-
         if (e.OldItems != null)
             foreach (Microservice svc in e.OldItems)
                 svc.PropertyChanged -= Service_PropertyChanged;
@@ -239,23 +333,11 @@ public partial class MainViewModel : ObservableObject
     {
         if (e.PropertyName == nameof(Microservice.IsRunning))
         {
-            _runningServicesSource.View.Refresh();
-            _stoppedServicesSource.View.Refresh();
+            RefreshViews();
             StartAllCommand.NotifyCanExecuteChanged();
             StopAllCommand.NotifyCanExecuteChanged();
-            StopCollectionCommand.NotifyCanExecuteChanged(); // Update Stop Collection button
-        }
-    }
-
-    private void Service_ConsoleVisibility_PropertyChanged(object? sender, PropertyChangedEventArgs e)
-    {
-        if (sender is Microservice svc && e.PropertyName == nameof(Microservice.IsConsoleVisible))
-        {
-            if (!svc.IsConsoleVisible && svc.ConsoleWindow != null)
-            {
-                svc.ConsoleWindow.Hide();
-                svc.ConsoleWindow = null;
-            }
+            StopCollectionCommand.NotifyCanExecuteChanged();
+            RunCollectionCommand.NotifyCanExecuteChanged();
         }
     }
 
@@ -263,7 +345,32 @@ public partial class MainViewModel : ObservableObject
     {
         StartAllCommand.NotifyCanExecuteChanged();
         StopAllCommand.NotifyCanExecuteChanged();
+        OnPropertyChanged(nameof(LoadActionText));
+        OnPropertyChanged(nameof(PageSubtitle));
     }
+
+    partial void OnSelectedTabIndexChanged(int value)
+    {
+        OnPropertyChanged(nameof(IsServicesPage));
+        OnPropertyChanged(nameof(IsRunningPage));
+        OnPropertyChanged(nameof(IsFrontendPage));
+        OnPropertyChanged(nameof(IsSettingsPage));
+        OnPropertyChanged(nameof(IsServicePage));
+        OnPropertyChanged(nameof(IsNotSettingsPage));
+        OnPropertyChanged(nameof(PageTitle));
+        OnPropertyChanged(nameof(PageSubtitle));
+        OnPropertyChanged(nameof(PageCounterText));
+        OnPropertyChanged(nameof(ShowPageCounter));
+    }
+
+    partial void OnSearchTextChanged(string value)
+    {
+        OnPropertyChanged(nameof(HasSearchText));
+        RefreshViews();
+    }
+
+    [RelayCommand]
+    private void ClearSearch() => SearchText = string.Empty;
 
     partial void OnSaveRecentPathsChanged(bool value)
     {
@@ -275,8 +382,6 @@ public partial class MainViewModel : ObservableObject
         }
     }
 
-    [ObservableProperty] private string? lastPath;
-
     #endregion
 
     #region Load / Unload
@@ -286,132 +391,106 @@ public partial class MainViewModel : ObservableObject
     {
         if (IsLoaded)
         {
-            UnloadServices();
+            await UnloadServicesAsync();
         }
         else
         {
-            using var dialog = new FolderBrowserDialog
-            {
-                Description = "Select solution root folder (contains src)",
-                UseDescriptionForTitle = true
-            };
+            var path = await _dialog.OpenFolderAsync("Select solution root folder (contains src)");
+            if (string.IsNullOrEmpty(path)) return;
 
-            if (dialog.ShowDialog() != System.Windows.Forms.DialogResult.OK)
-                return;
-
-            SolutionPath = dialog.SelectedPath;
+            SolutionPath = path;
             await LoadServicesAsync();
         }
         StartAllCommand.NotifyCanExecuteChanged();
         StopAllCommand.NotifyCanExecuteChanged();
     }
 
-    [RelayCommand]
-    void UnloadServices()
+    private async Task UnloadServicesAsync()
     {
         var running = Services.Where(s => s.IsRunning).ToList();
         if (running.Count != 0)
         {
-            var result = System.Windows.MessageBox.Show(
+            var confirmed = await _dialog.ConfirmAsync(
                 $"There are {running.Count} service(s) still running.\n\nDo you want to stop them and unload?",
-                "Confirm Unload", System.Windows.MessageBoxButton.OKCancel,
-                System.Windows.MessageBoxImage.Question);
-
-            if (result == System.Windows.MessageBoxResult.Cancel) return;
-
-            foreach (var service in running)
-                _processManager.Stop(service);
+                "Confirm Unload");
+            if (!confirmed) return;
+            foreach (var s in running) _processManager.Stop(s);
         }
 
-        // Stop any building FE projects
-        var buildingProjects = FrontendProjects.Where(p => p.IsBuilding).ToList();
-        foreach (var project in buildingProjects)
+        foreach (var p in FrontendProjects.Where(p => p.IsBuilding).ToList())
+            StopBuildFrontend(p);
+
+        foreach (var p in FrontendProjects)
         {
-            StopBuildFrontend(project);
+            try { p.FileWatcher?.Dispose(); } catch { }
         }
 
-        // Dispose file watchers
-        foreach (var project in FrontendProjects)
-        {
-            try 
-            { 
-                project.FileWatcher?.Dispose();
-                project.BuildConsoleWindow?.Close();
-            } 
-            catch { }
-        }
+        foreach (var w in _buildConsoleWindows.Values) try { w.Close(); } catch { }
+        _buildConsoleWindows.Clear();
+        foreach (var w in _consoleWindows.Values) try { w.Close(); } catch { }
+        _consoleWindows.Clear();
 
         Services.Clear();
         CollectionServices.Clear();
         FrontendProjects.Clear();
+        RunningServices.Clear();
+        StoppedServices.Clear();
+        RunningServicesCount = 0;
+        StoppedServicesCount = 0;
         SolutionPath = null;
         IsLoaded = false;
         LoadMenuText = "_Load Solution";
+        NotifyStateChanged();
+        RunCollectionCommand.NotifyCanExecuteChanged();
+        StopCollectionCommand.NotifyCanExecuteChanged();
     }
 
     private async Task LoadServicesAsync()
     {
         try
         {
-            var startTime = DateTime.Now;
-            Debug.WriteLine("[LoadServices] Starting...");
-
             Services.Clear();
 
-            // 1. Detect projects (already parallel)
-            var detectStart = DateTime.Now;
             var detected = await Task.Run(() => _detector.Detect(SolutionPath!));
-            Debug.WriteLine($"[LoadServices] Detection took {(DateTime.Now - detectStart).TotalMilliseconds}ms");
-
-            // 2. Add all services at once (avoid multiple UI updates)
             var allServices = detected.SelectMany(g => g.Projects ?? []).ToList();
             foreach (var svc in allServices)
             {
                 svc.IsRunning = false;
                 svc.ProcessId = 0;
+                svc.ConfiguredPort = ProcessManager.GetPortFromLaunchSettings(svc.ProjectPath);
+                svc.RelativeProjectPath = SolutionPath is { Length: > 0 } root
+                                          && !string.IsNullOrEmpty(svc.ProjectPath)
+                    ? Path.GetRelativePath(root, svc.ProjectPath)
+                    : svc.ProjectPath;
+                svc.RelativeFolderPath = svc.RelativeProjectPath is { Length: > 0 } relative
+                    ? Path.GetDirectoryName(relative)
+                    : svc.RelativeProjectPath;
             }
 
-            // 3. Sort and add to Services collection first
-            var sortStart = DateTime.Now;
-            var sorted = allServices
-                .OrderByDescending(s => s.IsInCollection)
-                .ThenBy(s => s.Name)
-                .ToList();
+            var sorted = allServices.OrderByDescending(s => s.IsInCollection).ThenBy(s => s.Name).ToList();
+            foreach (var svc in sorted) Services.Add(svc);
 
-            foreach (var svc in sorted)
-                Services.Add(svc);
-            Debug.WriteLine($"[LoadServices] Sorting and adding took {(DateTime.Now - sortStart).TotalMilliseconds}ms");
-
-            // 4. Load collection AFTER services are added to Services collection
             var necessary = GetNecessaryServices([.. Services]);
             LoadGroup(necessary);
-            Debug.WriteLine($"[LoadServices] Collection loaded with {CollectionServices.Count} services");
 
-            // 5. Re-sort to show collection services on top
             if (CollectionServices.Count > 0)
             {
-                var resorted = Services
-                    .OrderByDescending(s => s.IsInCollection)
-                    .ThenBy(s => s.Name)
-                    .ToList();
-
+                var resorted = Services.OrderByDescending(s => s.IsInCollection).ThenBy(s => s.Name).ToList();
                 Services.Clear();
-                foreach (var svc in resorted)
-                    Services.Add(svc);
-                
-                Debug.WriteLine($"[LoadServices] Re-sorted with collection services on top");
+                foreach (var svc in resorted) Services.Add(svc);
             }
 
-            // 6. Detect Frontend projects
-            var feDetectStart = DateTime.Now;
             var frontendProjects = await Task.Run(() => FrontendDetector.DetectFrontendProjects(SolutionPath!));
             FrontendProjects.Clear();
-            foreach (var feProject in frontendProjects)
+            foreach (var fp in frontendProjects)
             {
-                FrontendProjects.Add(feProject);
-                SetupFileWatcher(feProject);
+                fp.RelativeProjectPath = SolutionPath is { Length: > 0 } root
+                                         && !string.IsNullOrEmpty(fp.ProjectPath)
+                    ? Path.GetRelativePath(root, fp.ProjectPath)
+                    : fp.ProjectPath;
+                FrontendProjects.Add(fp);
+                SetupFileWatcher(fp);
             }
-            Debug.WriteLine($"[LoadServices] Frontend detection took {(DateTime.Now - feDetectStart).TotalMilliseconds}ms, found {FrontendProjects.Count} projects");
 
             IsLoaded = true;
             LoadMenuText = "_Unload Solution";
@@ -422,34 +501,26 @@ public partial class MainViewModel : ObservableObject
                 _ = _settings.SaveLastPathAsync(LastPath);
             }
 
-            // 4. Check running services in background (don't block UI)
-            _ = Task.Run(async () =>
-            {
-                var checkStart = DateTime.Now;
-                CheckRunningServices();
-                Debug.WriteLine($"[LoadServices] CheckRunningServices took {(DateTime.Now - checkStart).TotalMilliseconds}ms");
-                
-                // Refresh UI after checking
-                await System.Windows.Application.Current.Dispatcher.InvokeAsync(() => RefreshViews());
-            });
+            RefreshViews();
 
-            Debug.WriteLine($"[LoadServices] UI ready in: {(DateTime.Now - startTime).TotalMilliseconds}ms");
+            _ = Task.Run(() =>
+            {
+                CheckRunningServices();
+                Dispatcher.UIThread.Post(RefreshViews);
+            });
         }
         catch (DirectoryNotFoundException)
         {
-            System.Windows.MessageBox.Show(
+            await _dialog.ShowMessageAsync(
                 $"Directory not found!\n\nThe solution does not exist at:\n{SolutionPath}\n\nPlease select a valid solution folder.",
-                "Error Loading Services", System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+                "Error Loading Services", MessageIcon.Error);
             IsLoaded = false;
             LoadMenuText = "_Load Solution";
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show(
-                $"An error occurred while loading services:\n\n{ex.Message}",
-                "Error", System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Error);
+            await _dialog.ShowMessageAsync($"An error occurred while loading services:\n\n{ex.Message}",
+                "Error", MessageIcon.Error);
             IsLoaded = false;
             LoadMenuText = "_Load Solution";
         }
@@ -457,55 +528,104 @@ public partial class MainViewModel : ObservableObject
 
     private void CheckRunningServices()
     {
-        var sw = Stopwatch.StartNew();
-        
+        // Resolve port-to-PID once: the fallback of picking any dotnet process gives
+        // several services the same PID (and therefore the wrong CPU/RAM numbers).
+        var portPids = GetListeningProcessIds();
+
         var tasks = Services.Select(async service =>
         {
             try
             {
-                var port = ProcessManager.GetPortFromLaunchSettings(service.ProjectPath);
-                
-                // Quick port check with very short timeout (200ms instead of 500ms)
-                if (!await IsPortOpenAsync("localhost", port, 200)) return;
+                var p = ProcessManager.GetPortFromLaunchSettings(service.ProjectPath);
+                if (!await IsPortOpenAsync("localhost", p, 200)) return;
 
-                var process = FindProcessByPort(port, service.Name!);
-                if (process == null) return;
+                var process = FindProcessByPort(p, service.Name!, portPids);
+                if (process == null || process.HasExited) return;
 
-                service.ConsoleOutput = $"[Service detected running on port {port}]";
-                
+                // Read the PID before touching service state: the detected process may
+                // exit at any moment, and Process.Id throws once that has happened.
+                var pid = process.Id;
+
+                service.ConsoleOutput = $"[Service detected running on port {p}]";
                 var cts = new CancellationTokenSource();
                 ProcessManager.AttachExitHandlerToExistingProcess(process, service, cts);
-                service.IsRunning = true;
-                service.ProcessId = process.Id;
                 service.Process = process;
-                
-                Debug.WriteLine($"[CheckRunningServices] Found {service.Name} on port {port}");
+                service.ProcessId = pid;
+                service.Port = p;
+                service.IsRunning = true;
             }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[CheckRunningServices] Error checking {service.Name}: {ex.Message}");
-            }
+            catch (Exception ex) { Debug.WriteLine($"[CheckRunning] {ex.Message}"); }
         });
-
         Task.WhenAll(tasks).GetAwaiter().GetResult();
-        
-        Debug.WriteLine($"[CheckRunningServices] Checked {Services.Count} services in {sw.ElapsedMilliseconds}ms");
     }
 
-    private static Process? FindProcessByPort(int port, string serviceName)
+    private static readonly Regex NetstatTcpRegex = new(
+        @"^TCP\s+\S+:(\d+)\s+\S+\s+\S+\s+(\d+)\s*$",
+        RegexOptions.Compiled);
+
+    /// <summary>
+    /// Maps listening TCP ports to the PID that owns them. Windows only; other
+    /// platforms and failures fall back to the legacy name-based matching.
+    /// </summary>
+    private static Dictionary<int, int> GetListeningProcessIds()
+    {
+        var map = new Dictionary<int, int>();
+        if (!OperatingSystem.IsWindows()) return map;
+
+        try
+        {
+            var psi = new ProcessStartInfo("netstat", "-ano -p TCP")
+            {
+                RedirectStandardOutput = true,
+                UseShellExecute = false,
+                CreateNoWindow = true
+            };
+            using var process = Process.Start(psi);
+            if (process == null) return map;
+
+            var output = process.StandardOutput.ReadToEnd();
+            process.WaitForExit(3000);
+
+            foreach (var raw in output.Split('\n'))
+            {
+                var match = NetstatTcpRegex.Match(raw.Trim());
+                if (!match.Success) continue;
+                if (int.TryParse(match.Groups[1].Value, out var port)
+                    && int.TryParse(match.Groups[2].Value, out var pid))
+                {
+                    map[port] = pid;
+                }
+            }
+        }
+        catch (Exception ex) { Debug.WriteLine($"[Netstat] {ex.Message}"); }
+
+        return map;
+    }
+
+    private static Process? FindProcessByPort(int port, string serviceName,
+        IReadOnlyDictionary<int, int>? portPids = null)
     {
         try
         {
+            if (portPids != null && portPids.TryGetValue(port, out var pid))
+            {
+                try { return Process.GetProcessById(pid); } catch { }
+            }
+
             var listeners = IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners();
             if (!listeners.Any(c => c.Port == port)) return null;
 
-            return Process.GetProcesses().FirstOrDefault(p =>
+            var processes = Process.GetProcesses();
+
+            // Prefer the process that carries the service name, then fall back to any
+            // dotnet host (services are commonly launched through `dotnet run`).
+            return processes.FirstOrDefault(p =>
             {
-                try
-                {
-                    return p.ProcessName.Contains("dotnet") ||
-                           p.ProcessName.Contains(serviceName);
-                }
+                try { return p.ProcessName.Contains(serviceName, StringComparison.OrdinalIgnoreCase); }
+                catch { return false; }
+            }) ?? processes.FirstOrDefault(p =>
+            {
+                try { return p.ProcessName.Contains("dotnet", StringComparison.OrdinalIgnoreCase); }
                 catch { return false; }
             });
         }
@@ -535,309 +655,132 @@ public partial class MainViewModel : ObservableObject
             _processManager.Stop(svc);
         else
             await _processManager.RunServiceAsync(svc, CheckSqlServerHealthAsync);
-
         RefreshViews();
     }
 
     public void Cleanup()
     {
         _processManager.StopAll(Services);
-        
-        // Cleanup system monitoring
         _systemTimer?.Stop();
-        
-        // Cleanup CPU counters
-        foreach (var counter in _cpuCounters.Values)
-        {
-            try { counter.Dispose(); } catch { }
-        }
-        _cpuCounters.Clear();
-        _lastCpuTime.Clear();
-        _lastProcessorTime.Clear();
-        
-        // Cleanup system counters
-        try { _systemCpuCounter?.Dispose(); } catch { }
-        try { _availableRamCounter?.Dispose(); } catch { }
-        
-        // Cleanup file watchers
-        foreach (var project in FrontendProjects)
-        {
-            try { project.FileWatcher?.Dispose(); } catch { }
-        }
+
+        foreach (var w in _consoleWindows.Values) try { w.Close(); } catch { }
+        foreach (var w in _buildConsoleWindows.Values) try { w.Close(); } catch { }
+
+        foreach (var p in FrontendProjects)
+            try { p.FileWatcher?.Dispose(); } catch { }
+
+        _sysMonitor.Dispose();
     }
 
     #endregion
 
     #region System Monitoring
 
-    private System.Windows.Threading.DispatcherTimer? _systemTimer;
-    private readonly Dictionary<int, PerformanceCounter> _cpuCounters = new();
+    private DispatcherTimer? _systemTimer;
     private readonly Dictionary<int, DateTime> _lastCpuTime = new();
     private readonly Dictionary<int, TimeSpan> _lastProcessorTime = new();
-    private PerformanceCounter? _systemCpuCounter;
-    private PerformanceCounter? _availableRamCounter;
 
     private void StartSystemMonitoring()
     {
         try
         {
-            Debug.WriteLine("[ServiceMonitoring] Starting system monitoring...");
-            
-            // Initialize performance counters on background thread to avoid blocking UI
             Task.Run(() =>
             {
-                try
-                {
-                    _systemCpuCounter = new PerformanceCounter("Processor", "% Processor Time", "_Total");
-                    _availableRamCounter = new PerformanceCounter("Memory", "Available MBytes");
-                    
-                    // Initial read (first read is always 0 for CPU)
-                    _systemCpuCounter.NextValue();
-                    
-                    Debug.WriteLine("[ServiceMonitoring] Performance counters initialized");
-                }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[ServiceMonitoring] Error initializing system counters: {ex.Message}");
-                }
+                try { _sysMonitor.Initialize(); }
+                catch (Exception ex) { Debug.WriteLine($"[Monitor] Init failed: {ex.Message}"); }
             });
-            
-            // Start timer immediately (will use counters when ready)
-            _systemTimer = new System.Windows.Threading.DispatcherTimer
-            {
-                Interval = TimeSpan.FromSeconds(2)
-            };
+
+            _systemTimer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
             _systemTimer.Tick += UpdateServiceMetrics;
             _systemTimer.Start();
-            
-            Debug.WriteLine("[ServiceMonitoring] Timer started successfully");
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[ServiceMonitoring] Error starting monitoring: {ex.Message}");
-        }
+        catch (Exception ex) { Debug.WriteLine($"[Monitor] Start failed: {ex.Message}"); }
     }
 
     private void UpdateServiceMetrics(object? sender, EventArgs e)
     {
         try
         {
-            Debug.WriteLine("[ServiceMonitoring] UpdateServiceMetrics called");
-            
-            var runningServices = Services.Where(s => s.IsRunning && s.ProcessId > 0).ToList();
-            
-            // Clean up old process data to prevent memory leaks
-            var activeProcessIds = runningServices.Select(s => s.ProcessId).ToHashSet();
-            activeProcessIds.Add(Process.GetCurrentProcess().Id); // Add current app
-            
-            // Remove data for processes that are no longer running
-            var keysToRemove = _lastCpuTime.Keys.Where(id => !activeProcessIds.Contains(id)).ToList();
-            foreach (var key in keysToRemove)
-            {
-                _lastCpuTime.Remove(key);
-                _lastProcessorTime.Remove(key);
-                if (_cpuCounters.TryGetValue(key, out var counter))
-                {
-                    counter.Dispose();
-                    _cpuCounters.Remove(key);
-                }
-            }
+            var running = Services.Where(s => s.IsRunning && s.ProcessId > 0).ToList();
+            var activeIds = running.Select(s => s.ProcessId).ToHashSet();
+            activeIds.Add(Process.GetCurrentProcess().Id);
 
-            double totalCpu = 0;
-            double totalRam = 0;
+            var toRemove = _lastCpuTime.Keys.Where(id => !activeIds.Contains(id)).ToList();
+            foreach (var key in toRemove) { _lastCpuTime.Remove(key); _lastProcessorTime.Remove(key); }
 
-            // Always calculate current app's resource usage first
+            double totalCpu = 0, totalRam = 0;
+
             try
             {
-                var currentProcess = Process.GetCurrentProcess();
-                currentProcess.Refresh();
-                var appCpuUsage = CalculateCpuUsage(currentProcess);
-                var appRamMB = currentProcess.WorkingSet64 / (1024.0 * 1024.0);
-                
-                totalCpu += appCpuUsage;
-                totalRam += appRamMB;
-                
-                Debug.WriteLine($"[ServiceMonitoring] App usage - CPU: {appCpuUsage:F1}%, RAM: {appRamMB:F1} MB");
+                var cur = Process.GetCurrentProcess();
+                cur.Refresh();
+                totalCpu += CalculateCpuUsage(cur);
+                totalRam += cur.WorkingSet64 / (1024.0 * 1024.0);
             }
-            catch (Exception ex)
-            {
-                Debug.WriteLine($"[ServiceMonitoring] Error calculating app usage: {ex.Message}");
-            }
+            catch { }
 
-            // Calculate for service processes
-            foreach (var service in runningServices)
+            foreach (var service in running)
             {
                 try
                 {
-                    var process = Process.GetProcessById(service.ProcessId);
-                    
-                    if (process != null && !process.HasExited)
-                    {
-                        process.Refresh();
-                        
-                        // Calculate CPU usage like Task Manager
-                        var cpuUsage = CalculateCpuUsage(process);
-                        service.CpuUsage = Math.Round(cpuUsage, 1);
-
-                        // Calculate RAM usage like Task Manager (Working Set)
-                        var ramMB = process.WorkingSet64 / (1024.0 * 1024.0);
-                        service.RamUsageMB = Math.Round(ramMB, 1);
-
-                        totalCpu += service.CpuUsage;
-                        totalRam += service.RamUsageMB;
-                        
-                        Debug.WriteLine($"[ServiceMonitoring] Service {service.Name} - CPU: {service.CpuUsage:F1}%, RAM: {service.RamUsageMB:F1} MB");
-                    }
+                    var proc = Process.GetProcessById(service.ProcessId);
+                    if (proc == null || proc.HasExited) continue;
+                    proc.Refresh();
+                    service.CpuUsage = Math.Round(CalculateCpuUsage(proc), 1);
+                    service.RamUsageMB = Math.Round(proc.WorkingSet64 / (1024.0 * 1024.0), 1);
+                    totalCpu += service.CpuUsage;
+                    totalRam += service.RamUsageMB;
                 }
                 catch (ArgumentException)
                 {
-                    // Process not found, mark as not running
                     service.IsRunning = false;
                     service.ProcessId = 0;
                     service.CpuUsage = 0;
                     service.RamUsageMB = 0;
                 }
-                catch (Exception ex)
-                {
-                    Debug.WriteLine($"[ServiceMonitoring] Error updating service {service.Name}: {ex.Message}");
-                }
+                catch { }
             }
 
             CpuUsage = Math.Round(totalCpu, 1);
             RamUsage = Math.Round(totalRam, 1);
             RamUsageText = $"{totalRam:F0} MB";
-            
-            // Update system resources
-            UpdateSystemResources();
-            
-            Debug.WriteLine($"[ServiceMonitoring] Total - CPU: {CpuUsage:F1}%, RAM: {RamUsageText}");
-            Debug.WriteLine($"[ServiceMonitoring] System - CPU: {SystemCpuUsage:F1}%, RAM: {SystemRamText}");
 
-            // Force garbage collection occasionally when no services running
-            if (runningServices.Count == 0 && DateTime.Now.Second % 30 == 0)
+            SystemCpuUsage = Math.Round(_sysMonitor.GetSystemCpuPercent(), 1);
+            var availGb = _sysMonitor.GetAvailableRamMb() / 1024.0;
+            var totalGb = _sysMonitor.GetTotalRamMb() / 1024.0;
+            SystemRamText = $"{availGb:F1} GB / {totalGb:F0} GB";
+
+            if (running.Count == 0 && DateTime.Now.Second % 30 == 0)
             {
                 GC.Collect();
                 GC.WaitForPendingFinalizers();
             }
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[ServiceMonitoring] Error updating metrics: {ex.Message}");
-        }
+        catch (Exception ex) { Debug.WriteLine($"[Monitor] UpdateMetrics: {ex.Message}"); }
     }
 
     private double CalculateCpuUsage(Process process)
     {
         try
         {
-            var processId = process.Id;
-            var currentTime = DateTime.UtcNow;
-            var currentProcessorTime = process.TotalProcessorTime;
+            var id = process.Id;
+            var now = DateTime.UtcNow;
+            var procTime = process.TotalProcessorTime;
 
-            if (_lastCpuTime.ContainsKey(processId) && _lastProcessorTime.ContainsKey(processId))
+            if (_lastCpuTime.TryGetValue(id, out var lastTime) && _lastProcessorTime.TryGetValue(id, out var lastProc))
             {
-                var timeDiff = currentTime - _lastCpuTime[processId];
-                var processorTimeDiff = currentProcessorTime - _lastProcessorTime[processId];
-
+                var timeDiff = now - lastTime;
+                var procDiff = procTime - lastProc;
+                _lastCpuTime[id] = now;
+                _lastProcessorTime[id] = procTime;
                 if (timeDiff.TotalMilliseconds > 0)
-                {
-                    var cpuUsage = (processorTimeDiff.TotalMilliseconds / timeDiff.TotalMilliseconds) * 100.0 / Environment.ProcessorCount;
-                    
-                    // Update for next calculation
-                    _lastCpuTime[processId] = currentTime;
-                    _lastProcessorTime[processId] = currentProcessorTime;
-                    
-                    return Math.Max(0, Math.Min(100, cpuUsage)); // Clamp between 0-100%
-                }
+                    return Math.Max(0, Math.Min(100, procDiff.TotalMilliseconds / timeDiff.TotalMilliseconds * 100.0 / Environment.ProcessorCount));
             }
-
-            // First time or no previous data
-            _lastCpuTime[processId] = currentTime;
-            _lastProcessorTime[processId] = currentProcessorTime;
+            _lastCpuTime[id] = now;
+            _lastProcessorTime[id] = procTime;
             return 0;
         }
-        catch
-        {
-            return 0;
-        }
-    }
-
-    private void UpdateSystemResources()
-    {
-        try
-        {
-            // Update system CPU usage
-            if (_systemCpuCounter != null)
-            {
-                SystemCpuUsage = Math.Round(_systemCpuCounter.NextValue(), 1);
-            }
-
-            // Update system RAM usage (available/total in GB)
-            if (_availableRamCounter != null)
-            {
-                var availableRamMB = _availableRamCounter.NextValue();
-                var totalRamMB = GetTotalPhysicalMemory();
-                
-                var availableRamGB = availableRamMB / 1024.0;
-                var totalRamGB = totalRamMB / 1024.0;
-                
-                SystemRamText = $"{availableRamGB:F1} GB / {totalRamGB:F0} GB";
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[UpdateSystemResources] Error: {ex.Message}");
-        }
-    }
-
-    private static double GetTotalPhysicalMemory()
-    {
-        try
-        {
-            // Use WMI to get total physical memory
-            using var searcher = new System.Management.ManagementObjectSearcher("SELECT TotalPhysicalMemory FROM Win32_ComputerSystem");
-            foreach (System.Management.ManagementObject obj in searcher.Get())
-            {
-                var totalBytes = Convert.ToUInt64(obj["TotalPhysicalMemory"]);
-                return (double)(totalBytes / (1024 * 1024)); // Convert to MB
-            }
-            return 8192; // Default 8GB if can't detect
-        }
-        catch
-        {
-            return 8192; // Default 8GB if can't detect
-        }
-    }
-
-    private static void OptimizeMemoryUsage()
-    {
-        try
-        {
-            // Set process priority to reduce resource usage
-            Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
-            
-            // Optimize GC for low latency
-            GCSettings.LatencyMode = GCLatencyMode.Interactive;
-            
-            // Set working set limits to encourage memory cleanup
-            var currentProcess = Process.GetCurrentProcess();
-            var maxWorkingSet = (IntPtr)(150 * 1024 * 1024); // 150MB limit
-            var minWorkingSet = (IntPtr)(50 * 1024 * 1024);  // 50MB minimum
-            
-            try
-            {
-                currentProcess.MaxWorkingSet = maxWorkingSet;
-                currentProcess.MinWorkingSet = minWorkingSet;
-            }
-            catch
-            {
-                // Ignore if can't set working set limits
-            }
-        }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[OptimizeMemory] Error: {ex.Message}");
-        }
+        catch { return 0; }
     }
 
     #endregion
@@ -845,27 +788,44 @@ public partial class MainViewModel : ObservableObject
     #region Menu Commands
 
     [RelayCommand]
-    private static void Exit() => System.Windows.Application.Current.MainWindow?.Close();
+    private static void Exit()
+    {
+        if (Avalonia.Application.Current?.ApplicationLifetime is Avalonia.Controls.ApplicationLifetimes.IClassicDesktopStyleApplicationLifetime desktop)
+            desktop.MainWindow?.Close();
+    }
 
     [RelayCommand]
-    private static void About() => System.Windows.MessageBox.Show(
-        "Pathway Dev Tool v1.0\n\nA tool for managing microservices during development.\n\n© 2025",
-        "About Pathway Dev Tool", System.Windows.MessageBoxButton.OK,
-        System.Windows.MessageBoxImage.Information);
+    private async Task About()
+        => await _dialog.ShowMessageAsync(
+            "Pathway Dev Tool v1.0\n\nA tool for managing microservices during development.\n\n© 2026",
+            "About Pathway Dev Tool");
+
+    [RelayCommand]
+    private void OpenAppDataFolder()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = _settings.AppDataPath,
+                UseShellExecute = true
+            });
+        }
+        catch (Exception ex) { Debug.WriteLine($"[OpenAppDataFolder] {ex.Message}"); }
+    }
 
     [RelayCommand(CanExecute = nameof(CanStartAll))]
     private async Task StartAllAsync(List<Microservice>? services)
     {
         services ??= [.. Services];
-
         var toStart = services.Where(s => !s.IsRunning).ToList();
         if (toStart.Count == 0) return;
 
         var comm = toStart.Where(s => CommunicationKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
         var others = toStart.Except(comm).ToList();
 
-        foreach (var service in others)
-            await _processManager.RunServiceAsync(service, CheckSqlServerHealthAsync);
+        foreach (var s in others)
+            await _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync);
 
         if (comm.Count != 0)
             await Task.WhenAll(comm.Select(s => _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync)));
@@ -873,13 +833,13 @@ public partial class MainViewModel : ObservableObject
         RefreshViews();
     }
 
-    private static bool CanStartAll() => true; // updated via NotifyCanExecuteChanged
+    private static bool CanStartAll() => true;
 
     [RelayCommand(CanExecute = nameof(CanStopAll))]
     private void StopAll()
     {
-        foreach (var service in Services.Where(s => s.IsRunning).ToList())
-            _processManager.Stop(service);
+        foreach (var s in Services.Where(s => s.IsRunning).ToList())
+            _processManager.Stop(s);
     }
 
     private static bool CanStopAll() => true;
@@ -890,9 +850,7 @@ public partial class MainViewModel : ObservableObject
 
     private void SetupFileWatcher(FrontendProject project)
     {
-        if (string.IsNullOrEmpty(project.ProjectPath) || !Directory.Exists(project.ProjectPath))
-            return;
-
+        if (string.IsNullOrEmpty(project.ProjectPath) || !Directory.Exists(project.ProjectPath)) return;
         try
         {
             var watcher = new FileSystemWatcher(project.ProjectPath)
@@ -901,79 +859,54 @@ public partial class MainViewModel : ObservableObject
                 IncludeSubdirectories = true,
                 EnableRaisingEvents = true
             };
+            foreach (var ext in new[] { "*.ts", "*.tsx", "*.js", "*.jsx", "*.vue", "*.css", "*.scss", "*.sass", "*.less", "*.html" })
+                watcher.Filters.Add(ext);
 
-            // Watch for common FE file types
-            watcher.Filters.Add("*.ts");
-            watcher.Filters.Add("*.tsx");
-            watcher.Filters.Add("*.js");
-            watcher.Filters.Add("*.jsx");
-            watcher.Filters.Add("*.vue");
-            watcher.Filters.Add("*.css");
-            watcher.Filters.Add("*.scss");
-            watcher.Filters.Add("*.sass");
-            watcher.Filters.Add("*.less");
-            watcher.Filters.Add("*.html");
-
-            // Debounce file changes (wait 2 seconds after last change)
-            System.Timers.Timer? debounceTimer = null;
-
-            void OnFileChanged(object sender, FileSystemEventArgs e)
+            System.Timers.Timer? debounce = null;
+            void OnChanged(object _, FileSystemEventArgs e)
             {
-                // Ignore node_modules and dist/build folders
-                if (e.FullPath.Contains("node_modules") || 
-                    e.FullPath.Contains("dist") || 
-                    e.FullPath.Contains("build"))
-                    return;
-
-                // Reset debounce timer
-                debounceTimer?.Stop();
-                debounceTimer = new System.Timers.Timer(2000);
-                debounceTimer.Elapsed += (s, args) =>
+                if (e.FullPath.Contains("node_modules") || e.FullPath.Contains("dist") || e.FullPath.Contains("build")) return;
+                debounce?.Stop();
+                debounce = new System.Timers.Timer(2000);
+                debounce.Elapsed += (_, _) =>
                 {
-                    debounceTimer.Stop();
-                    System.Windows.Application.Current?.Dispatcher.BeginInvoke(() =>
+                    debounce.Stop();
+                    Dispatcher.UIThread.Post(() =>
                     {
-                        // Only update if not currently building
                         if (!project.IsBuilding && project.BuildStatus != "Building")
-                        {
                             project.BuildStatus = "Not Built";
-                            Debug.WriteLine($"[FileWatcher] {project.Name} changed to Not Built due to file change: {e.Name}");
-                        }
                     });
                 };
-                debounceTimer.Start();
+                debounce.Start();
             }
 
-            watcher.Changed += OnFileChanged;
-            watcher.Created += OnFileChanged;
-            watcher.Deleted += OnFileChanged;
-            watcher.Renamed += OnFileChanged;
-
+            watcher.Changed += OnChanged;
+            watcher.Created += OnChanged;
+            watcher.Deleted += OnChanged;
+            watcher.Renamed += OnChanged;
             project.FileWatcher = watcher;
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[FileWatcher] Error setting up watcher for {project.Name}: {ex.Message}");
-        }
+        catch (Exception ex) { Debug.WriteLine($"[FileWatcher] {ex.Message}"); }
     }
 
     #endregion
 
     #region Frontend Build Commands
 
+    private static (string filename, string args) GetShellCommand(string command)
+    {
+        if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows))
+            return ("cmd.exe", $"/c {command}");
+        return ("bash", $"-c \"{command}\"");
+    }
+
     [RelayCommand]
     private async Task BuildFrontendAsync(FrontendProject? project)
     {
-        if (project == null || string.IsNullOrEmpty(project.ProjectPath))
-            return;
-
+        if (project == null || string.IsNullOrEmpty(project.ProjectPath)) return;
         if (project.IsBuilding)
         {
-            System.Windows.MessageBox.Show(
-                "Build is already in progress for this project.",
-                "Build In Progress",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            await _dialog.ShowMessageAsync("Build is already in progress.", "Build In Progress");
             return;
         }
 
@@ -982,87 +915,63 @@ public partial class MainViewModel : ObservableObject
         project.BuildProgress = 0;
         project.BuildOutput = $"[{DateTime.Now:HH:mm:ss}] Starting build for {project.Name}...\n";
         project.BuildCancellation = new CancellationTokenSource();
-        
-        var buildStartTime = DateTime.Now;
+        var buildStart = DateTime.Now;
 
         try
         {
-            // Check if npm is available
             project.BuildProgress = 5;
-            var npmCheck = new ProcessStartInfo
+            var (checkFile, checkArgs) = GetShellCommand("npm --version");
+            using (var checkProc = Process.Start(new ProcessStartInfo
             {
-                FileName = "cmd.exe",
-                Arguments = "/c npm --version",
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
+                FileName = checkFile, Arguments = checkArgs,
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                UseShellExecute = false, CreateNoWindow = true,
                 StandardOutputEncoding = System.Text.Encoding.UTF8,
                 StandardErrorEncoding = System.Text.Encoding.UTF8
-            };
-
-            using (var checkProcess = Process.Start(npmCheck))
+            }))
             {
-                if (checkProcess != null)
+                if (checkProc != null)
                 {
-                    await checkProcess.WaitForExitAsync(project.BuildCancellation.Token);
-                    if (checkProcess.ExitCode != 0)
+                    await checkProc.WaitForExitAsync(project.BuildCancellation.Token);
+                    if (checkProc.ExitCode != 0)
                     {
                         project.BuildOutput += "[ERROR] npm is not installed or not in PATH\n";
                         project.BuildStatus = "Failed";
-                        project.IsBuilding = false;
                         return;
                     }
                 }
             }
 
-            // Run npm install first (if node_modules doesn't exist)
             var nodeModulesPath = Path.Combine(project.ProjectPath, "node_modules");
             if (!Directory.Exists(nodeModulesPath))
             {
                 project.BuildProgress = 10;
                 project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Running npm install...\n";
-                
-                var installProcess = new ProcessStartInfo
+
+                var (installFile, installArgs) = GetShellCommand("npm install");
+                using var install = Process.Start(new ProcessStartInfo
                 {
-                    FileName = "cmd.exe",
-                    Arguments = "/c npm install",
+                    FileName = installFile, Arguments = installArgs,
                     WorkingDirectory = project.ProjectPath,
-                    RedirectStandardOutput = true,
-                    RedirectStandardError = true,
-                    UseShellExecute = false,
-                    CreateNoWindow = true,
+                    RedirectStandardOutput = true, RedirectStandardError = true,
+                    UseShellExecute = false, CreateNoWindow = true,
                     StandardOutputEncoding = System.Text.Encoding.UTF8,
                     StandardErrorEncoding = System.Text.Encoding.UTF8
-                };
+                });
 
-                using var install = Process.Start(installProcess);
                 if (install != null)
                 {
                     project.BuildProcess = install;
-
-                    install.OutputDataReceived += (s, e) =>
+                    install.OutputDataReceived += (_, e) =>
                     {
                         if (!string.IsNullOrEmpty(e.Data))
-                        {
-                            System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                            {
-                                project.BuildOutput += e.Data + "\n";
-                            });
-                        }
+                            Dispatcher.UIThread.Post(() => project.BuildOutput += e.Data + "\n");
                     };
-
-                    install.ErrorDataReceived += (s, e) =>
+                    install.ErrorDataReceived += (_, e) =>
                     {
                         if (!string.IsNullOrEmpty(e.Data))
-                        {
-                            System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                            {
-                                project.BuildOutput += e.Data + "\n";
-                            });
-                        }
+                            Dispatcher.UIThread.Post(() => project.BuildOutput += e.Data + "\n");
                     };
-
                     install.BeginOutputReadLine();
                     install.BeginErrorReadLine();
                     await install.WaitForExitAsync(project.BuildCancellation.Token);
@@ -1071,69 +980,53 @@ public partial class MainViewModel : ObservableObject
                     {
                         project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] npm install failed\n";
                         project.BuildStatus = "Failed";
-                        project.IsBuilding = false;
                         return;
                     }
                 }
             }
 
-            // Determine build command based on project name
             string buildCommand;
             if (project.Name?.Contains("Staff", StringComparison.OrdinalIgnoreCase) == true)
             {
-                // Staff needs to build common-lib first
-                buildCommand = "chcp 65001 >nul && npm run build:common-lib && npm run build";
+                buildCommand = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+                    ? "chcp 65001 >nul && npm run build:common-lib && npm run build"
+                    : "npm run build:common-lib && npm run build";
                 project.BuildProgress = 30;
             }
             else
             {
-                // Inmate and External just need regular build
-                buildCommand = "chcp 65001 >nul && npm run build";
+                buildCommand = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
+                    ? "chcp 65001 >nul && npm run build"
+                    : "npm run build";
                 project.BuildProgress = 50;
             }
 
-            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Running {buildCommand}...\n";
+            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Running build...\n";
 
-            var buildProcess = new ProcessStartInfo
+            var (buildFile, buildArgs) = GetShellCommand(buildCommand);
+            using var build = Process.Start(new ProcessStartInfo
             {
-                FileName = "cmd.exe",
-                Arguments = $"/c {buildCommand}",
+                FileName = buildFile, Arguments = buildArgs,
                 WorkingDirectory = project.ProjectPath,
-                RedirectStandardOutput = true,
-                RedirectStandardError = true,
-                UseShellExecute = false,
-                CreateNoWindow = true,
+                RedirectStandardOutput = true, RedirectStandardError = true,
+                UseShellExecute = false, CreateNoWindow = true,
                 StandardOutputEncoding = System.Text.Encoding.UTF8,
                 StandardErrorEncoding = System.Text.Encoding.UTF8
-            };
+            });
 
-            using var build = Process.Start(buildProcess);
             if (build != null)
             {
                 project.BuildProcess = build;
-
-                build.OutputDataReceived += (s, e) =>
+                build.OutputDataReceived += (_, e) =>
                 {
                     if (!string.IsNullOrEmpty(e.Data))
-                    {
-                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                        {
-                            project.BuildOutput += e.Data + "\n";
-                        });
-                    }
+                        Dispatcher.UIThread.Post(() => project.BuildOutput += e.Data + "\n");
                 };
-
-                build.ErrorDataReceived += (s, e) =>
+                build.ErrorDataReceived += (_, e) =>
                 {
                     if (!string.IsNullOrEmpty(e.Data))
-                    {
-                        System.Windows.Application.Current.Dispatcher.Invoke(() =>
-                        {
-                            project.BuildOutput += e.Data + "\n";
-                        });
-                    }
+                        Dispatcher.UIThread.Post(() => project.BuildOutput += e.Data + "\n");
                 };
-
                 build.BeginOutputReadLine();
                 build.BeginErrorReadLine();
                 await build.WaitForExitAsync(project.BuildCancellation.Token);
@@ -1141,27 +1034,27 @@ public partial class MainViewModel : ObservableObject
                 if (build.ExitCode == 0)
                 {
                     project.BuildProgress = 100;
-                    project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ✅ Build completed successfully!\n";
+                    project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Build completed successfully!\n";
                     project.BuildStatus = "Success";
                     project.LastBuildTime = DateTime.Now;
-                    project.BuildDuration = DateTime.Now - buildStartTime;
+                    project.BuildDuration = DateTime.Now - buildStart;
                 }
                 else
                 {
-                    project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ❌ Build failed with exit code {build.ExitCode}\n";
+                    project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Build failed with exit code {build.ExitCode}\n";
                     project.BuildStatus = "Failed";
-                    project.BuildDuration = DateTime.Now - buildStartTime;
+                    project.BuildDuration = DateTime.Now - buildStart;
                 }
             }
         }
         catch (OperationCanceledException)
         {
-            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ⚠️ Build cancelled by user\n";
+            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Build cancelled by user\n";
             project.BuildStatus = "Cancelled";
         }
         catch (Exception ex)
         {
-            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] ❌ Exception: {ex.Message}\n";
+            project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Exception: {ex.Message}\n";
             project.BuildStatus = "Failed";
         }
         finally
@@ -1176,34 +1069,21 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand]
     private void StopBuildFrontend(FrontendProject? project)
     {
-        if (project == null || !project.IsBuilding)
-            return;
-
+        if (project == null || !project.IsBuilding) return;
         try
         {
-            // Cancel the build
             project.BuildCancellation?.Cancel();
-
-            // Kill the process if it's still running
             if (project.BuildProcess != null && !project.BuildProcess.HasExited)
-            {
-                project.BuildProcess.Kill(true); // Kill entire process tree
-            }
-
+                project.BuildProcess.Kill(true);
             project.BuildOutput += $"[{DateTime.Now:HH:mm:ss}] Build stopped by user\n";
-
-            // Close console window if it's open
-            if (project.IsConsoleVisible && project.BuildConsoleWindow != null)
+            if (_buildConsoleWindows.TryGetValue(project.Name ?? "", out var w))
             {
-                project.BuildConsoleWindow.Close();
-                project.BuildConsoleWindow = null;
+                w.Close();
+                _buildConsoleWindows.Remove(project.Name ?? "");
                 project.IsConsoleVisible = false;
             }
         }
-        catch (Exception ex)
-        {
-            Debug.WriteLine($"[StopBuild] Error: {ex.Message}");
-        }
+        catch (Exception ex) { Debug.WriteLine($"[StopBuild] {ex.Message}"); }
     }
 
     [RelayCommand]
@@ -1211,24 +1091,17 @@ public partial class MainViewModel : ObservableObject
     {
         if (FrontendProjects.Count == 0)
         {
-            System.Windows.MessageBox.Show(
-                "No frontend projects found.",
-                "Build All",
-                System.Windows.MessageBoxButton.OK,
-                System.Windows.MessageBoxImage.Information);
+            await _dialog.ShowMessageAsync("No frontend projects found.", "Build All");
             return;
         }
-
-        var tasks = FrontendProjects.Select(p => BuildFrontendAsync(p));
-        await Task.WhenAll(tasks);
+        await Task.WhenAll(FrontendProjects.Select(p => BuildFrontendAsync(p)));
     }
 
     #endregion
 
     #region SQL Health Check
 
-    // Cache connection strings to avoid repeated file I/O
-    private static readonly ConcurrentDictionary<string, (string connectionString, DateTime lastCheck)> _sqlConnectionCache = new();
+    private static readonly ConcurrentDictionary<string, (string connectionString, DateTime lastCheck)> _sqlCache = new();
     private static readonly TimeSpan CacheExpiration = TimeSpan.FromMinutes(5);
 
     private async Task CheckSqlServerHealthAsync(Microservice? svc, CancellationToken token)
@@ -1236,65 +1109,42 @@ public partial class MainViewModel : ObservableObject
         if (svc == null || string.IsNullOrEmpty(svc.ProjectPath))
             throw new Exception("Service not valid for SQL health check.");
 
-        var projectDir = Path.GetDirectoryName(svc.ProjectPath)!;
-        var buildDir = Path.Combine(projectDir, "bin", "Debug");
-
+        var buildDir = Path.Combine(Path.GetDirectoryName(svc.ProjectPath)!, "bin", "Debug");
         var settingsFile = Directory.GetFiles(buildDir, "appsettings.Development.json", SearchOption.AllDirectories).FirstOrDefault()
             ?? throw new Exception($"appsettings.Development.json not found in build output:\n{buildDir}");
 
-        // Check cache first
-        var cacheKey = svc.Name ?? "";
+        var key = svc.Name ?? "";
         string connectionString;
 
-        if (_sqlConnectionCache.TryGetValue(cacheKey, out var cached) && 
-            DateTime.Now - cached.lastCheck < CacheExpiration)
+        if (_sqlCache.TryGetValue(key, out var cached) && DateTime.Now - cached.lastCheck < CacheExpiration)
         {
-            // Use cached connection string
             connectionString = cached.connectionString;
-            Debug.WriteLine($"[SQL Check] Using cached connection string for {svc.Name}");
         }
         else
         {
-            // Read and parse connection string
             var json = File.ReadAllText(settingsFile);
-            try
-            {
-                var options = new System.Text.Json.JsonDocumentOptions
-                {
-                    CommentHandling = System.Text.Json.JsonCommentHandling.Skip,
-                    AllowTrailingCommas = true
-                };
-                
-                using var doc = System.Text.Json.JsonDocument.Parse(json, options);
+            var opts = new JsonDocumentOptions { CommentHandling = JsonCommentHandling.Skip, AllowTrailingCommas = true };
+            using var doc = JsonDocument.Parse(json, opts);
 
-                if (!doc.RootElement.TryGetProperty("ConnectionStrings", out var connStrings) ||
-                    !connStrings.TryGetProperty("DefaultConnection", out var connStrProp))
-                    throw new Exception("ConnectionStrings.DefaultConnection not found in appsettings.Development.json");
+            if (!doc.RootElement.TryGetProperty("ConnectionStrings", out var cs) ||
+                !cs.TryGetProperty("DefaultConnection", out var prop))
+                throw new Exception("ConnectionStrings.DefaultConnection not found.");
 
-                connectionString = connStrProp.GetString() ?? "";
+            connectionString = prop.GetString() ?? "";
+            if (!connectionString.Contains("TrustServerCertificate", StringComparison.OrdinalIgnoreCase))
+                connectionString += ";TrustServerCertificate=true";
+            // Integrated Security (Windows auth) only works on Windows; on Linux use SQL auth from connection string
+            if (RuntimeInformation.IsOSPlatform(OSPlatform.Windows) &&
+                !connectionString.Contains("Integrated Security", StringComparison.OrdinalIgnoreCase) &&
+                !connectionString.Contains("User ID", StringComparison.OrdinalIgnoreCase))
+                connectionString += ";Integrated Security=true";
 
-                // Ensure TrustServerCertificate=true
-                if (!connectionString.Contains("TrustServerCertificate", StringComparison.OrdinalIgnoreCase))
-                    connectionString += ";TrustServerCertificate=true";
-
-                // Ensure Integrated Security=true
-                if (!connectionString.Contains("Integrated Security", StringComparison.OrdinalIgnoreCase))
-                    connectionString += ";Integrated Security=true";
-
-                // Cache the connection string
-                _sqlConnectionCache[cacheKey] = (connectionString, DateTime.Now);
-                Debug.WriteLine($"[SQL Check] Cached connection string for {svc.Name}");
-            }
-            catch (System.Text.Json.JsonException ex)
-            {
-                throw new Exception($"JSON parsing error in {settingsFile}:\n{ex.Message}");
-            }
+            _sqlCache[key] = (connectionString, DateTime.Now);
         }
 
-        // Test connection
-        await using var connection = new Microsoft.Data.SqlClient.SqlConnection(connectionString);
-        await connection.OpenAsync(token);
-        await using var cmd = connection.CreateCommand();
+        await using var conn = new SqlConnection(connectionString);
+        await conn.OpenAsync(token);
+        await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT 1";
         await cmd.ExecuteScalarAsync(token);
     }
@@ -1303,111 +1153,45 @@ public partial class MainViewModel : ObservableObject
 
     #region Collection / Group Management
 
-    public ObservableCollection<Microservice> CollectionServices { get; }
-
-    [RelayCommand]
+    [RelayCommand(CanExecute = nameof(CanRunCollection))]
     private async Task RunCollectionAsync()
     {
         try
         {
-            if (CollectionServices.Count == 0)
-                throw new Exception("No services in collection");
+            if (CollectionServices.Count == 0) throw new Exception("No services in collection");
 
             var toStart = CollectionServices.Where(s => !s.IsRunning).ToList();
             if (toStart.Count == 0)
             {
-                System.Windows.MessageBox.Show(
-                    "All services in collection are already running.",
-                    "Collection Status", 
-                    System.Windows.MessageBoxButton.OK, 
-                    System.Windows.MessageBoxImage.Information);
+                await _dialog.ShowMessageAsync("All services in collection are already running.", "Collection Status");
                 return;
             }
 
-            foreach (var service in toStart)
-            {
-                service.IsStarting = true;
-            }
+            foreach (var s in toStart) s.IsStarting = true;
 
-            // Categorize services by startup priority
             var gateway = toStart.FirstOrDefault(s => s.Name?.Contains("OcelotApiGw", StringComparison.OrdinalIgnoreCase) == true);
-
-            var necessary = toStart.Where(s => s != gateway && NecessaryServiceKeywords.Any(k => 
-                s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
-            
+            var necessary = toStart.Where(s => s != gateway && NecessaryServiceKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
             var others = toStart.Except(necessary).Where(s => s != gateway).ToList();
-
-            var comm = others.Where(s => CommunicationKeywords.Any(k => 
-                s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
+            var comm = others.Where(s => CommunicationKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
             var regular = others.Except(comm).ToList();
 
-            var totalSteps = (gateway != null ? 1 : 0) + (necessary.Count > 0 ? 1 : 0) + (regular.Count > 0 ? 1 : 0) + (comm.Count > 0 ? 1 : 0);
-            var currentStep = 0;
-
-            // 1. Start Gateway first (critical infrastructure)
-            if (gateway != null)
-            {
-                currentStep++;
-                Debug.WriteLine($"[RunCollection] Step {currentStep}/{totalSteps}: Starting Gateway ({gateway.Name})");
-                await _processManager.RunServiceAsync(gateway, CheckSqlServerHealthAsync);
-            }
-
-            // 2. Start necessary services in PARALLEL (Identity, Locations, Notifications)
-            if (necessary.Count > 0)
-            {
-                currentStep++;
-                Debug.WriteLine($"[RunCollection] Step {currentStep}/{totalSteps}: Starting {necessary.Count} necessary services in parallel");
-                await Task.WhenAll(necessary.Select(s =>
-                    _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync)));
-            }
-
-            // 3. Start regular services in PARALLEL
-            if (regular.Count > 0)
-            {
-                currentStep++;
-                Debug.WriteLine($"[RunCollection] Step {currentStep}/{totalSteps}: Starting {regular.Count} regular services in parallel");
-                await Task.WhenAll(regular.Select(s =>
-                    _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync)));
-            }
-
-            // 4. Start communication services in PARALLEL (Chat, Messaging, SignalR)
-            if (comm.Count > 0)
-            {
-                currentStep++;
-                Debug.WriteLine($"[RunCollection] Step {currentStep}/{totalSteps}: Starting {comm.Count} communication services in parallel");
-                await Task.WhenAll(comm.Select(s => 
-                    _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync)));
-            }
+            if (gateway != null) await _processManager.RunServiceAsync(gateway, CheckSqlServerHealthAsync);
+            if (necessary.Count > 0) await Task.WhenAll(necessary.Select(s => _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync)));
+            if (regular.Count > 0) await Task.WhenAll(regular.Select(s => _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync)));
+            if (comm.Count > 0) await Task.WhenAll(comm.Select(s => _processManager.RunServiceAsync(s, CheckSqlServerHealthAsync)));
 
             RefreshViews();
 
-            // Verify all services started successfully
             var notRunning = CollectionServices.Where(s => !s.IsRunning).ToList();
             if (notRunning.Count > 0)
-            {
-                var failedNames = string.Join(", ", notRunning.Select(s => s.Name));
-                System.Windows.MessageBox.Show(
-                    $"Failed to start: {failedNames}",
-                    "Collection Start Warning", 
-                    System.Windows.MessageBoxButton.OK, 
-                    System.Windows.MessageBoxImage.Warning);
-            }
-            else
-            {
-                Debug.WriteLine($"[RunCollection] All {toStart.Count} services started successfully");
-            }
+                await _dialog.ShowMessageAsync($"Failed to start: {string.Join(", ", notRunning.Select(s => s.Name))}", "Collection Start Warning", MessageIcon.Warning);
         }
         catch (Exception ex)
         {
-            System.Windows.MessageBox.Show(
-                $"Error in RunCollectionAsync:\n\n{ex.GetType().Name}: {ex.Message}\n\nStack Trace:\n{ex.StackTrace}",
-                "Run Collection Error", 
-                System.Windows.MessageBoxButton.OK, 
-                System.Windows.MessageBoxImage.Error);
+            await _dialog.ShowMessageAsync($"Error: {ex.Message}", "Run Collection Error", MessageIcon.Error);
         }
         finally
         {
-            // Notify StopCollection command to update its CanExecute state
             StopCollectionCommand.NotifyCanExecuteChanged();
         }
     }
@@ -1415,39 +1199,24 @@ public partial class MainViewModel : ObservableObject
     [RelayCommand(CanExecute = nameof(CanStopCollection))]
     private void StopCollection()
     {
-        if (CollectionServices.Count == 0)
-            return;
-
-        var running = CollectionServices.Where(s => s.IsRunning).ToList();
-        if (running.Count == 0)
-            return;
-
-        foreach (var service in running)
-            _processManager.Stop(service);
-
-        // Notify command to update CanExecute state
+        foreach (var s in CollectionServices.Where(s => s.IsRunning).ToList())
+            _processManager.Stop(s);
         StopCollectionCommand.NotifyCanExecuteChanged();
     }
 
-    private bool CanStopCollection()
-    {
-        return CollectionServices.Any(s => s.IsRunning);
-    }
+    private bool CanStopCollection() => CollectionServices.Any(s => s.IsRunning);
+    private bool CanRunCollection() => CollectionServices.Any(s => !s.IsRunning);
 
     [RelayCommand]
     private async Task AddServiceToGroupAsync(Microservice? service)
     {
-        if (service == null) return;
-        if (!CollectionServices.Contains(service))
-        {
-            CollectionServices.Add(service);
-            service.IsInCollection = true;
-            await SaveGroupAsync();
-            
-            // Re-sort both views to show collection services on top
-            SortStoppedServices(ListSortDirection.Ascending);
-            SortRunningServices(ListSortDirection.Ascending);
-        }
+        if (service == null || CollectionServices.Contains(service)) return;
+        CollectionServices.Add(service);
+        service.IsInCollection = true;
+        await SaveGroupAsync();
+        RunCollectionCommand.NotifyCanExecuteChanged();
+        StopCollectionCommand.NotifyCanExecuteChanged();
+        RefreshViews();
     }
 
     [RelayCommand]
@@ -1457,10 +1226,19 @@ public partial class MainViewModel : ObservableObject
         CollectionServices.Remove(service);
         service.IsInCollection = false;
         await SaveGroupAsync();
-        
-        // Re-sort both views to show collection services on top
-        SortStoppedServices(ListSortDirection.Ascending);
-        SortRunningServices(ListSortDirection.Ascending);
+        RunCollectionCommand.NotifyCanExecuteChanged();
+        StopCollectionCommand.NotifyCanExecuteChanged();
+        RefreshViews();
+    }
+
+    [RelayCommand]
+    private async Task ToggleCollectionAsync(Microservice? service)
+    {
+        if (service == null) return;
+        if (service.IsInCollection)
+            await RemoveServiceFromGroupAsync(service);
+        else
+            await AddServiceToGroupAsync(service);
     }
 
     private async Task SaveGroupAsync()
@@ -1470,20 +1248,37 @@ public partial class MainViewModel : ObservableObject
     {
         var savedNames = _settings.LoadGroup();
         var orderedNames = necessaryServices.Select(s => s.Name)
-            .Concat(savedNames)
-            .Distinct()
-            .ToList();
+            .Concat(savedNames).Distinct().ToList();
 
         CollectionServices.Clear();
         foreach (var name in orderedNames)
         {
             var svc = Services.FirstOrDefault(s => s.Name == name);
-            if (svc != null)
-            {
-                CollectionServices.Add(svc);
-                svc.IsInCollection = true;
-            }
+            if (svc != null) { CollectionServices.Add(svc); svc.IsInCollection = true; }
         }
+
+        RunCollectionCommand.NotifyCanExecuteChanged();
+        StopCollectionCommand.NotifyCanExecuteChanged();
+    }
+
+    public void SortStoppedServices(System.ComponentModel.ListSortDirection direction)
+    {
+        var sorted = direction == System.ComponentModel.ListSortDirection.Ascending
+            ? StoppedServices.OrderByDescending(s => s.IsInCollection).ThenBy(s => s.Name)
+            : StoppedServices.OrderByDescending(s => s.IsInCollection).ThenByDescending(s => s.Name);
+        var list = sorted.ToList();
+        StoppedServices.Clear();
+        foreach (var s in list) StoppedServices.Add(s);
+    }
+
+    public void SortRunningServices(System.ComponentModel.ListSortDirection direction)
+    {
+        var sorted = direction == System.ComponentModel.ListSortDirection.Ascending
+            ? RunningServices.OrderByDescending(s => s.IsInCollection).ThenBy(s => s.Name)
+            : RunningServices.OrderByDescending(s => s.IsInCollection).ThenByDescending(s => s.Name);
+        var list = sorted.ToList();
+        RunningServices.Clear();
+        foreach (var s in list) RunningServices.Add(s);
     }
 
     #endregion
@@ -1491,21 +1286,20 @@ public partial class MainViewModel : ObservableObject
     #region Open Web
 
     [RelayCommand]
-    private static void OpenWeb(Microservice? service)
+    private async Task OpenWebAsync(Microservice? service)
     {
         if (service == null || service.ProcessId == 0)
         {
-            System.Windows.MessageBox.Show("Service is not running.", "Error",
-                System.Windows.MessageBoxButton.OK, System.Windows.MessageBoxImage.Error);
+            await _dialog.ShowMessageAsync("Service is not running.", "Error", MessageIcon.Error);
             return;
         }
 
-        var port = ProcessManager.GetPortFromLaunchSettings(service.ProjectPath);
+        var p = ProcessManager.GetPortFromLaunchSettings(service.ProjectPath);
         var url = CheckType(service) switch
         {
-            ServiceType.Web or ServiceType.Gateway => $"https://localhost:{port}",
-            ServiceType.Api or ServiceType.SignalR => $"https://localhost:{port}/swagger/index.html",
-            _ => $"https://localhost:{port}"
+            ServiceType.Web or ServiceType.Gateway => $"https://localhost:{p}",
+            ServiceType.Api or ServiceType.SignalR => $"https://localhost:{p}/swagger/index.html",
+            _ => $"https://localhost:{p}"
         };
 
         Process.Start(new ProcessStartInfo { FileName = url, UseShellExecute = true });
@@ -1513,47 +1307,39 @@ public partial class MainViewModel : ObservableObject
 
     #endregion
 
+    #region Show Console Commands
+
+    [RelayCommand] private void ShowConsoleWindow(Microservice? s) => ShowConsole(s);
+    [RelayCommand] private void ShowFrontendConsoleWindow(FrontendProject? p) => ShowFrontendConsole(p);
+
+    #endregion
+
     #region Helpers
 
     private enum ServiceType { Web, Api, Gateway, SignalR }
 
-    private static ServiceType CheckType(Microservice service) =>
-        service.Name switch
-        {
-            var n when n?.Contains("Web", StringComparison.OrdinalIgnoreCase) == true => ServiceType.Web,
-            var n when n?.Contains("Ocelot", StringComparison.OrdinalIgnoreCase) == true => ServiceType.Gateway,
-            var n when n?.Contains("SignalR", StringComparison.OrdinalIgnoreCase) == true => ServiceType.SignalR,
-            _ => ServiceType.Api
-        };
+    private static ServiceType CheckType(Microservice service) => service.Name switch
+    {
+        var n when n?.Contains("Web", StringComparison.OrdinalIgnoreCase) == true => ServiceType.Web,
+        var n when n?.Contains("Ocelot", StringComparison.OrdinalIgnoreCase) == true => ServiceType.Gateway,
+        var n when n?.Contains("SignalR", StringComparison.OrdinalIgnoreCase) == true => ServiceType.SignalR,
+        _ => ServiceType.Api
+    };
 
-    private static readonly HashSet<string> NecessaryServiceKeywords =
-        ["Identity", "Locations", "Notifications"];
-
-    private static readonly HashSet<string> CommunicationKeywords =
-        ["Chat", "Messaging", "SignalR"];
+    private static readonly HashSet<string> NecessaryServiceKeywords = ["Identity", "Locations", "Notifications"];
+    private static readonly HashSet<string> CommunicationKeywords = ["Chat", "Messaging", "SignalR"];
 
     private static List<Microservice> GetNecessaryServices(List<Microservice> services) =>
-        [.. services.Where(s => NecessaryServiceKeywords.Any(k =>
-            s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true))];
+        [.. services.Where(s => NecessaryServiceKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true))];
 
-    public void SortStoppedServices(ListSortDirection nameDirection)
+    private static void OptimizeMemoryUsage()
     {
-        _stoppedServicesSource.SortDescriptions.Clear();
-        _stoppedServicesSource.SortDescriptions.Add(
-            new SortDescription(nameof(Microservice.IsInCollection), ListSortDirection.Descending));
-        _stoppedServicesSource.SortDescriptions.Add(
-            new SortDescription(nameof(Microservice.Name), nameDirection));
-        _stoppedServicesSource.View.Refresh();
-    }
-
-    public void SortRunningServices(ListSortDirection nameDirection)
-    {
-        _runningServicesSource.SortDescriptions.Clear();
-        _runningServicesSource.SortDescriptions.Add(
-            new SortDescription(nameof(Microservice.IsInCollection), ListSortDirection.Descending));
-        _runningServicesSource.SortDescriptions.Add(
-            new SortDescription(nameof(Microservice.Name), nameDirection));
-        _runningServicesSource.View.Refresh();
+        try
+        {
+            Process.GetCurrentProcess().PriorityClass = ProcessPriorityClass.BelowNormal;
+            GCSettings.LatencyMode = GCLatencyMode.Interactive;
+        }
+        catch { }
     }
 
     #endregion

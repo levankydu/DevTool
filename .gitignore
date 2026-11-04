@@ -30,3 +30,12 @@ Thumbs.db
 
 # Publish profiles
 Properties/PublishProfiles/
+
+# ===== Claude Code =====
+.claude/settings.local.json
+CLAUDE.local.md
+.claude
+ClAUDE.md
+.kiro
+publish/
+Properties/

@@ -1,40 +1,26 @@
+using Avalonia.Data.Converters;
 using System.Globalization;
-using System.Windows.Data;
 
 namespace PathwayDevTool.Converters
 {
     public class BuildTimeAgoConverter : IValueConverter
     {
-        public object Convert(object value, Type targetType, object parameter, CultureInfo culture)
+        public object? Convert(object? value, Type targetType, object? parameter, CultureInfo culture)
         {
-            if (value is not DateTime dateTime)
-                return "-";
-
-            var timeSpan = DateTime.Now - dateTime;
-
-            if (timeSpan.TotalSeconds < 60)
-                return $"{(int)timeSpan.TotalSeconds}s ago";
-
-            if (timeSpan.TotalMinutes < 60)
+            if (value is not DateTime dt) return "-";
+            var ts = DateTime.Now - dt;
+            if (ts.TotalSeconds < 60) return $"{(int)ts.TotalSeconds}s ago";
+            if (ts.TotalMinutes < 60) return $"{(int)ts.TotalMinutes}m ago";
+            if (ts.TotalHours < 24)
             {
-                var minutes = (int)timeSpan.TotalMinutes;
-                return $"{minutes}m ago";
+                var h = (int)ts.TotalHours;
+                var m = (int)(ts.TotalMinutes % 60);
+                return m > 0 ? $"{h}h {m}m ago" : $"{h}h ago";
             }
-
-            if (timeSpan.TotalHours < 24)
-            {
-                var hours = (int)timeSpan.TotalHours;
-                var minutes = (int)(timeSpan.TotalMinutes % 60);
-                return minutes > 0 ? $"{hours}h {minutes}m ago" : $"{hours}h ago";
-            }
-
-            var days = (int)timeSpan.TotalDays;
-            return $"{days}d ago";
+            return $"{(int)ts.TotalDays}d ago";
         }
 
-        public object ConvertBack(object value, Type targetType, object parameter, CultureInfo culture)
-        {
-            throw new NotImplementedException();
-        }
+        public object? ConvertBack(object? value, Type targetType, object? parameter, CultureInfo culture)
+            => throw new NotImplementedException();
     }
 }
