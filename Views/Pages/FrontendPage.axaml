@@ -1,0 +1,140 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PathwayDevTool.Views.Pages.FrontendPage"
+             x:CompileBindings="False"
+             x:Name="Root">
+
+    <!-- React frontend builds. Shown by MainView while IsFrontendPage is true. -->
+    <Grid>
+        <ScrollViewer IsVisible="{Binding HasFrontendProjects}">
+            <ItemsControl ItemsSource="{Binding FrontendProjects}" Margin="0,0,0,8">
+                <ItemsControl.ItemsPanel>
+                    <ItemsPanelTemplate>
+                        <WrapPanel Orientation="Horizontal"/>
+                    </ItemsPanelTemplate>
+                </ItemsControl.ItemsPanel>
+                <ItemsControl.ItemTemplate>
+                    <DataTemplate>
+                        <Border Classes="card inner tinted hover-lift" Width="320" Margin="0,0,12,12" Padding="14">
+                            <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+
+                                <Grid ColumnDefinitions="Auto,*,Auto">
+                                    <Border Width="30" Height="30" CornerRadius="8"
+                                            Background="{DynamicResource AccentSubtleBrush}"
+                                            VerticalAlignment="Center">
+                                        <Path Data="{StaticResource IconLayers}"
+                                              Stroke="{DynamicResource AccentBrush}"
+                                              StrokeThickness="1.5" Width="15" Height="15"
+                                              Stretch="Uniform" HorizontalAlignment="Center"
+                                              VerticalAlignment="Center"/>
+                                    </Border>
+                                    <StackPanel Grid.Column="1" Margin="9,0,8,0"
+                                                VerticalAlignment="Center" Spacing="1">
+                                        <TextBlock Text="{Binding Name}" FontSize="13"
+                                                   FontWeight="SemiBold"
+                                                   TextTrimming="CharacterEllipsis"/>
+                                        <TextBlock Text="{Binding RelativeProjectPath}" Classes="caption"
+                                                   TextTrimming="CharacterEllipsis"
+                                                   ToolTip.Tip="{Binding ProjectPath}"/>
+                                    </StackPanel>
+                                    <Border Grid.Column="2" Classes="pill"
+                                            Classes.success="{Binding IsSuccess}"
+                                            Classes.failed="{Binding HasFailed}"
+                                            Classes.building="{Binding IsBuilding}"
+                                            Classes.cancelled="{Binding IsCancelled}">
+                                        <TextBlock Text="{Binding BuildStatus}"/>
+                                    </Border>
+                                </Grid>
+
+                                <ProgressBar Grid.Row="1" Margin="0,12,0,0"
+                                             MinWidth="0"
+                                             Minimum="0" Maximum="100"
+                                             Value="{Binding BuildProgress}"
+                                             IsVisible="{Binding IsBuilding}"/>
+
+                                <Grid Grid.Row="2" ColumnDefinitions="*,*" Margin="0,12,0,0">
+                                    <StackPanel Spacing="2">
+                                        <TextBlock Text="Last build" Classes="caption"/>
+                                        <TextBlock Text="{Binding LastBuildTime, Converter={StaticResource BuildTimeAgoConverter}}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                    <StackPanel Grid.Column="1" Spacing="2">
+                                        <TextBlock Text="Duration" Classes="caption"/>
+                                        <TextBlock Text="{Binding BuildDuration, Converter={StaticResource TimeAgoConverter}}"
+                                                   FontSize="12"
+                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                    </StackPanel>
+                                </Grid>
+
+                                <StackPanel Grid.Row="3" Orientation="Horizontal"
+                                            Spacing="6" Margin="0,12,0,0">
+                                    <Button Classes="action success-subtle"
+                                            Command="{Binding DataContext.BuildFrontendCommand, ElementName=Root}"
+                                            CommandParameter="{Binding}"
+                                            IsVisible="{Binding IsBuilding, Converter={StaticResource InverseBoolConverter}}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Path Data="{StaticResource IconBox}"
+                                                  Stroke="{Binding $parent[Button].Foreground}"
+                                                  StrokeThickness="1.5" Width="13" Height="13"
+                                                  Stretch="Uniform" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Build"
+                                                       Foreground="{Binding $parent[Button].Foreground}"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Classes="action"
+                                            Command="{Binding DataContext.OpenFrontendLogCommand, ElementName=Root}"
+                                            CommandParameter="{Binding}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Path Data="{StaticResource IconTerminal}"
+                                                  Stroke="{Binding $parent[Button].Foreground}"
+                                                  StrokeThickness="1.5" Width="13" Height="13"
+                                                  Stretch="Uniform" VerticalAlignment="Center"/>
+                                            <TextBlock Text="Console"
+                                                       Foreground="{Binding $parent[Button].Foreground}"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+
+                                    <Button Classes="action danger-subtle"
+                                            Command="{Binding DataContext.StopBuildFrontendCommand, ElementName=Root}"
+                                            CommandParameter="{Binding}"
+                                            IsVisible="{Binding IsBuilding}">
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <Path Data="{StaticResource IconStop}"
+                                                  Fill="{Binding $parent[Button].Foreground}"
+                                                  Width="10" Height="10" Stretch="Uniform"
+                                                  VerticalAlignment="Center"/>
+                                            <TextBlock Text="Stop"
+                                                       Foreground="{Binding $parent[Button].Foreground}"
+                                                       VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </Grid>
+                        </Border>
+                    </DataTemplate>
+                </ItemsControl.ItemTemplate>
+            </ItemsControl>
+        </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding HasFrontendProjects, Converter={StaticResource InverseBoolConverter}}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Spacing="8" MaxWidth="440">
+            <Border Width="52" Height="52" CornerRadius="14"
+                    Background="{DynamicResource ControlFillBrush}"
+                    HorizontalAlignment="Center">
+                <Path Data="{StaticResource IconLayers}"
+                      Stroke="{DynamicResource TextTertiaryBrush}"
+                      StrokeThickness="1.6" Width="22" Height="22"
+                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="No frontend projects detected" FontSize="15"
+                       FontWeight="SemiBold" HorizontalAlignment="Center"/>
+            <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap"
+                       Text="Expected at src/Web/Staff, src/Web/Inmate and src/Web/External/Web.External — each with NewApp/package.json and a build script."/>
+        </StackPanel>
+    </Grid>
+</UserControl>

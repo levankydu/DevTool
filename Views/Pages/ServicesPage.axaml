@@ -1,0 +1,302 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PathwayDevTool.Views.Pages.ServicesPage"
+             x:CompileBindings="False"
+             x:Name="Root">
+
+    <UserControl.Resources>
+        <!-- One service as a card, running or not, same frame as the Remote servers cards (card inner, 330 px,
+             15 px padding). Every row is always laid out, so the card keeps its height when the state changes.
+             Commands go through Root so they reach MainViewModel from inside the template. -->
+        <DataTemplate x:Key="ServiceCardTemplate">
+            <Border Classes="card inner service tinted hover-lift"
+                    Classes.in-collection="{Binding IsInCollection}"
+                    Classes.state-running="{Binding IsStatusRunning}"
+                    Classes.state-starting="{Binding IsStartingUp}"
+                    Classes.core="{Binding IsCoreGroup}"
+                    Classes.gateway="{Binding IsGatewayGroup}"
+                    Classes.realtime="{Binding IsRealtimeGroup}"
+                    Width="330" Margin="0,0,12,12" Padding="15">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+
+                    <!-- Header: icon tile, name (hover: relative folder) + start-up progress bar, group pill -->
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <!-- Colors come from the group-tile styles (accent, or the group's hue). -->
+                        <Border Classes="group-tile" Width="30" Height="30" CornerRadius="8"
+                                Classes.core="{Binding IsCoreGroup}"
+                                Classes.gateway="{Binding IsGatewayGroup}"
+                                Classes.realtime="{Binding IsRealtimeGroup}"
+                                VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconServer}"
+                                  StrokeThickness="1.5" Width="15" Height="15"
+                                  Stretch="Uniform"
+                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <!-- Same height as the tile: the name stays centred and the bar appears along the bottom edge,
+                             so nothing moves when a start begins or ends. -->
+                        <Grid Grid.Column="1" Height="30" Margin="9,0,8,0" ClipToBounds="True">
+                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                       FontWeight="DemiBold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis">
+                                <ToolTip.Tip>
+                                    <TextBlock Text="{Binding RelativeFolderPath}" FontWeight="SemiBold"/>
+                                </ToolTip.Tip>
+                            </TextBlock>
+                            <!-- Indeterminate only while visible, so the animation does not run for idle cards. -->
+                            <ProgressBar VerticalAlignment="Bottom" MinWidth="0"
+                                         IsVisible="{Binding IsStartingUp}"
+                                         IsIndeterminate="{Binding IsStartingUp}"
+                                         Foreground="{DynamicResource WarningBrush}"/>
+                        </Grid>
+                        <Border Grid.Column="2" Classes="pill group" ToolTip.Tip="Service group"
+                                Classes.core="{Binding IsCoreGroup}"
+                                Classes.gateway="{Binding IsGatewayGroup}"
+                                Classes.realtime="{Binding IsRealtimeGroup}">
+                            <TextBlock Text="{Binding StartGroupText}"/>
+                        </Border>
+                    </Grid>
+
+                    <!-- Status: dot + state (Stopped / Queued / Starting / Running / Hot reload / Reload failed) -->
+                    <Grid Grid.Row="1" ColumnDefinitions="Auto,*" Margin="0,12,0,0">
+                        <Ellipse Classes="dot"
+                                 Classes.running="{Binding IsStatusRunning}"
+                                 Classes.building="{Binding IsStatusBusy}"
+                                 Classes.failed="{Binding IsStatusFailed}"
+                                 Margin="0,0,8,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="caption"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+
+                    <!-- Stats: CPU / RAM / PID / PORT, label above value. CPU, RAM and PID show dashes and are dimmed
+                         while the service is not running; the port (configured, or the listening one) always shows.
+                         Value lines are 24 px high so the ones with a copy button line up with the others. -->
+                    <Grid Grid.Row="2" ColumnDefinitions="0.8*,1*,1.25*,0.95*" Margin="0,10,0,0" ClipToBounds="True">
+                        <StackPanel Grid.Column="0" Classes="card-stat" Classes.idle="{Binding !IsRunning}"
+                                    ToolTip.Tip="Share of all logical processors used by the service process and its child processes over the last 2 s">
+
+                            <TextBlock Text="CPU" Classes="caption"/>
+                            <Grid MinHeight="24">
+                                <TextBlock Text="{Binding CpuText}" Classes="mono" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Classes="card-stat" Classes.idle="{Binding !IsRunning}"
+                                    ToolTip.Tip="Private working set (Task Manager's Memory column) of the service process and its child processes">
+                            <TextBlock Text="RAM" Classes="caption"/>
+                            <Grid MinHeight="24">
+                                <TextBlock Text="{Binding RamText}" Classes="mono" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </Grid>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Classes="card-stat" Classes.idle="{Binding !IsRunning}"
+                                    ToolTip.Tip="Process ID of the port listener (Settings → Development → Expose Process ID)">
+                            <TextBlock Text="PID" Classes="caption"/>
+                            <StackPanel Orientation="Horizontal" Spacing="2" MinHeight="24">
+                                <TextBlock Text="{Binding ProcessIdText}" Classes="mono" VerticalAlignment="Center"/>
+                                <Button Classes="ghost copy-value"
+                                        Tag="pid"
+                                        IsVisible="{Binding HasProcessId}"
+                                        Click="CopyValue_Click"
+                                        AutomationProperties.Name="Copy PID"
+                                        ToolTip.Tip="Copy PID">
+                                    <Panel Width="12" Height="12">
+                                        <Path Classes="copy-glyph"
+                                              Data="{StaticResource IconCopy}"
+                                              Stroke="{Binding $parent[Button].Foreground}"
+                                              StrokeThickness="1.5" Width="12" Height="12"
+                                              Stretch="Uniform"/>
+                                        <Path Classes="check-glyph"
+                                              Data="{StaticResource IconCheck}"
+                                              Stroke="{DynamicResource SuccessBrush}"
+                                              StrokeThickness="1.8" Width="12" Height="12"
+                                              Stretch="Uniform" IsVisible="False"/>
+                                    </Panel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="3" Classes="card-stat"
+                                    ToolTip.Tip="Port (from launchSettings.json until the service runs)">
+                            <TextBlock Text="PORT" Classes="caption"/>
+                            <StackPanel Orientation="Horizontal" Spacing="2" MinHeight="24">
+                                <TextBlock Text="{Binding DisplayPort}" Classes="mono" VerticalAlignment="Center"/>
+                                <Button Classes="ghost copy-value"
+                                        Tag="port"
+                                        Click="CopyValue_Click"
+                                        AutomationProperties.Name="Copy port"
+                                        ToolTip.Tip="Copy port">
+                                    <Panel Width="12" Height="12">
+                                        <Path Classes="copy-glyph"
+                                              Data="{StaticResource IconCopy}"
+                                              Stroke="{Binding $parent[Button].Foreground}"
+                                              StrokeThickness="1.5" Width="12" Height="12"
+                                              Stretch="Uniform"/>
+                                        <Path Classes="check-glyph"
+                                              Data="{StaticResource IconCheck}"
+                                              Stroke="{DynamicResource SuccessBrush}"
+                                              StrokeThickness="1.8" Width="12" Height="12"
+                                              Stretch="Uniform" IsVisible="False"/>
+                                    </Panel>
+                                </Button>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Footer: Run / Cancel / Stop on the left; open in browser, collection, log on the right -->
+                    <Grid Grid.Row="3" ColumnDefinitions="Auto,*,Auto" Margin="0,10,0,0">
+                        <!-- Run (green, play) while stopped; Cancel (amber, cross) while starting or queued behind the
+                             groups of a running collection; Stop (red, square) while running. Fixed width so the label
+                             swap does not shift the footer. -->
+                        <Button Classes="action"
+                                Classes.success-subtle="{Binding IsRunAction}"
+                                Classes.warning-subtle="{Binding IsStartPending}"
+                                Classes.danger-subtle="{Binding IsStopAction}"
+                                MinWidth="92" MinHeight="30"
+                                Command="{Binding DataContext.ToggleCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding RunButtonTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                <Panel Width="10" Height="10" VerticalAlignment="Center">
+                                    <Path Data="{StaticResource IconPlay}"
+                                          Fill="{Binding $parent[Button].Foreground}"
+                                          Width="10" Height="10" Stretch="Uniform"
+                                          IsVisible="{Binding IsRunAction}"/>
+                                    <Path Data="{StaticResource IconClose}"
+                                          Stroke="{Binding $parent[Button].Foreground}"
+                                          StrokeThickness="1.6" Width="9" Height="9" Stretch="Uniform"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsVisible="{Binding IsStartPending}"/>
+                                    <Path Data="{StaticResource IconStop}"
+                                          Fill="{Binding $parent[Button].Foreground}"
+                                          Width="9" Height="9" Stretch="Uniform"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsVisible="{Binding IsStopAction}"/>
+                                </Panel>
+                                <TextBlock Text="{Binding RunButtonText}"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6">
+                            <Button Classes="icon-btn"
+                                    IsVisible="{Binding IsRunning}"
+                                    Command="{Binding DataContext.OpenWebCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Open in browser">
+                                <Path Data="{StaticResource IconGlobe}"
+                                      Stroke="{Binding $parent[Button].Foreground}"
+                                      StrokeThickness="1.5" Width="14" Height="14"
+                                      Stretch="Uniform"/>
+                            </Button>
+
+                            <Button Classes="icon-btn"
+                                    Classes.active="{Binding IsInCollection}"
+                                    Command="{Binding DataContext.ToggleCollectionCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="{Binding CollectionActionTooltip}">
+                                <Panel Width="14" Height="14">
+                                    <Path Data="{StaticResource IconPlus}"
+                                          Stroke="{Binding $parent[Button].Foreground}"
+                                          StrokeThickness="1.6" Width="12" Height="12"
+                                          Stretch="Uniform"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsVisible="{Binding !IsInCollection}"/>
+                                    <Path Data="{StaticResource IconCheck}"
+                                          Stroke="{Binding $parent[Button].Foreground}"
+                                          StrokeThickness="1.8" Width="13" Height="13"
+                                          Stretch="Uniform"
+                                          HorizontalAlignment="Center" VerticalAlignment="Center"
+                                          IsVisible="{Binding IsInCollection}"/>
+                                </Panel>
+                            </Button>
+
+                            <!-- The log of the current run while running or starting, of the last run otherwise. -->
+                            <Button Classes="icon-btn"
+                                    Command="{Binding DataContext.OpenServiceLogCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Open the log in a terminal (keeps the last output after a crash)">
+                                <Path Data="{StaticResource IconTerminal}"
+                                      Stroke="{Binding $parent[Button].Foreground}"
+                                      StrokeThickness="1.6" Width="14" Height="14"
+                                      Stretch="Uniform"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- Every service of the loaded solution, running or not (the Services nav item). Shown by MainView while
+         IsServicesPage is true. The ScrollViewer sits in a single-cell Grid (never an Auto row), so it gets a bounded
+         viewport and scrolls. -->
+    <Grid ClipToBounds="True">
+        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                      IsVisible="{Binding HasShownServices}">
+            <StackPanel Margin="0,0,0,8">
+
+                <StackPanel IsVisible="{Binding HasShownCollection}">
+                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="2,0,0,10">
+                        <TextBlock Text="COLLECTION" Classes="section" VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="badge" Margin="8,0,0,0">
+                            <TextBlock Text="{Binding ShownCollectionServices.Count}"/>
+                        </Border>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding ShownCollectionServices}"
+                                  ItemTemplate="{StaticResource ServiceCardTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+
+                <StackPanel IsVisible="{Binding HasShownOthers}">
+                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="2,4,0,10">
+                        <TextBlock Text="{Binding ShownOthersTitle}" Classes="section"
+                                   VerticalAlignment="Center"/>
+                        <Border Grid.Column="1" Classes="badge" Margin="8,0,0,0">
+                            <TextBlock Text="{Binding ShownOtherServices.Count}"/>
+                        </Border>
+                    </Grid>
+                    <ItemsControl ItemsSource="{Binding ShownOtherServices}"
+                                  ItemTemplate="{StaticResource ServiceCardTemplate}">
+                        <ItemsControl.ItemsPanel>
+                            <ItemsPanelTemplate>
+                                <WrapPanel Orientation="Horizontal"/>
+                            </ItemsPanelTemplate>
+                        </ItemsControl.ItemsPanel>
+                    </ItemsControl>
+                </StackPanel>
+
+            </StackPanel>
+        </ScrollViewer>
+
+        <StackPanel IsVisible="{Binding HasShownServices, Converter={StaticResource InverseBoolConverter}}"
+                    HorizontalAlignment="Center" VerticalAlignment="Center"
+                    Spacing="8" MaxWidth="380">
+            <Border Width="52" Height="52" CornerRadius="14"
+                    Background="{DynamicResource ControlFillBrush}"
+                    HorizontalAlignment="Center">
+                <Path Data="{StaticResource IconGrid}"
+                      Stroke="{DynamicResource TextTertiaryBrush}"
+                      StrokeThickness="1.6" Width="22" Height="22"
+                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <TextBlock Text="No services to show" FontSize="15" FontWeight="SemiBold"
+                       HorizontalAlignment="Center"/>
+            <TextBlock Text="{Binding ShownEmptyText}" Classes="caption"
+                       TextAlignment="Center" TextWrapping="Wrap"/>
+            <Button Classes="secondary action" Content="Load solution"
+                    Command="{Binding LoadCommand}"
+                    IsVisible="{Binding IsLoaded, Converter={StaticResource InverseBoolConverter}}"
+                    HorizontalAlignment="Center" Margin="0,4,0,0"/>
+        </StackPanel>
+    </Grid>
+</UserControl>

@@ -1,0 +1,14 @@
+<Window xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:views="clr-namespace:PathwayDevTool.Views"
+        x:Class="PathwayDevTool.Views.MainWindow"
+        x:CompileBindings="False"
+        Title="Pathway Dev Tool"
+        Width="1360" Height="700"
+        MinWidth="1360" MinHeight="700"
+        WindowStartupLocation="CenterScreen"
+        Icon="/Assets/icon.ico"
+        Background="{DynamicResource AppBackgroundBrush}">
+
+    <views:MainView/>
+</Window>

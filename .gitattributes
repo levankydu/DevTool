@@ -1,0 +1,6 @@
+# Keep line endings deterministic across machines and editors:
+# source is LF in the repo and in the working tree; Windows scripts stay CRLF.
+* text=auto eol=lf
+
+*.cmd text eol=crlf
+*.sln text eol=crlf

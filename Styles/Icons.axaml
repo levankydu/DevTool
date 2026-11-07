@@ -1,0 +1,31 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== Icons (24x24, stroke) ===== -->
+    <StreamGeometry x:Key="IconGrid">M3 3 H10 V10 H3 Z M14 3 H21 V10 H14 Z M3 14 H10 V21 H3 Z M14 14 H21 V21 H14 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconPlay">M7 4 L20 12 L7 20 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconLayers">M12 2 L22 7 L12 12 L2 7 Z M2 12 L12 17 L22 12 M2 17 L12 22 L22 17</StreamGeometry>
+    <StreamGeometry x:Key="IconServer">M4 4 H20 V10 H4 Z M4 14 H20 V20 H4 Z M7 7 H7.01 M7 17 H7.01</StreamGeometry>
+    <StreamGeometry x:Key="IconServerRack">M4 3 H20 V9 H4 Z M4 9 V21 H20 V9 M7 6 H7.01 M7 12 H7.01 M7 15 H7.01 M7 18 H7.01</StreamGeometry>
+    <StreamGeometry x:Key="IconPencil">M17.5 3 L21 6.5 L8 19.5 L3 20.8 L4.5 15.5 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconTrash">M4 7 H20 M9.5 7 V4.5 H14.5 V7 M6.5 7 L7.3 20 H16.7 L17.5 7 M10.2 10.8 V16.5 M13.8 10.8 V16.5</StreamGeometry>
+    <StreamGeometry x:Key="IconSettings">M4 21 V14 M4 10 V3 M12 21 V12 M12 8 V3 M20 21 V16 M20 12 V3 M1 14 H7 M9 8 H15 M17 16 H23</StreamGeometry>
+    <StreamGeometry x:Key="IconFolder">M3 7 C3 5.9 3.9 5 5 5 H9 L11 7 H19 C20.1 7 21 7.9 21 9 V18 C21 19.1 20.1 20 19 20 H5 C3.9 20 3 19.1 3 18 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconSearch">M21 21 L16.65 16.65 M19 11 A8 8 0 1 1 3 11 A8 8 0 1 1 19 11 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconGlobe">M21 12 A9 9 0 1 1 3 12 A9 9 0 1 1 21 12 Z M3 12 H21 M12 3 C15.5 6.5 15.5 17.5 12 21 M12 3 C8.5 6.5 8.5 17.5 12 21</StreamGeometry>
+    <StreamGeometry x:Key="IconTerminal">M4 5 H20 C20.6 5 21 5.4 21 6 V18 C21 18.6 20.6 19 20 19 H4 C3.4 19 3 18.6 3 18 V6 C3 5.4 3.4 5 4 5 Z M7 9 L10 12 L7 15 M12 15 H17</StreamGeometry>
+    <StreamGeometry x:Key="IconStop">M6 6 H18 V18 H6 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconBox">M21 8 L12 3 L3 8 V16 L12 21 L21 16 Z M3 8 L12 13 L21 8 M12 13 V21</StreamGeometry>
+    <StreamGeometry x:Key="IconSidebar">M6 5 H18 C19.1 5 20 5.9 20 7 V17 C20 18.1 19.1 19 18 19 H6 C4.9 19 4 18.1 4 17 V7 C4 5.9 4.9 5 6 5 Z M9.5 5 V19</StreamGeometry>
+    <StreamGeometry x:Key="IconKeyboard">M4 5 H20 C21.1 5 22 5.9 22 7 V17 C22 18.1 21.1 19 20 19 H4 C2.9 19 2 18.1 2 17 V7 C2 5.9 2.9 5 4 5 Z M6 9 H6.01 M10 9 H10.01 M14 9 H14.01 M18 9 H18.01 M8 13 H8.01 M12 13 H12.01 M16 13 H16.01 M7.5 16 H16.5</StreamGeometry>
+    <StreamGeometry x:Key="IconCode">M16 18 L22 12 L16 6 M8 6 L2 12 L8 18</StreamGeometry>
+    <StreamGeometry x:Key="IconMoon">M12 3 A6 6 0 0 0 21 12 A9 9 0 1 1 12 3 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconCopy">M9 9 H20 V20 H9 Z M5 15 H4 V4 H15 V5</StreamGeometry>
+    <StreamGeometry x:Key="IconPlus">M12 5 V19 M5 12 H19</StreamGeometry>
+    <StreamGeometry x:Key="IconCheck">M4 12 L9 17 L20 6</StreamGeometry>
+    <StreamGeometry x:Key="IconClose">M6 6 L18 18 M18 6 L6 18</StreamGeometry>
+    <StreamGeometry x:Key="IconCpu">M9 3 V5 M15 3 V5 M9 19 V21 M15 19 V21 M3 9 H5 M3 15 H5 M19 9 H21 M19 15 H21 M6 6 H18 V18 H6 Z M9 9 H15 V15 H9 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconMemory">M4 7 H20 V17 H4 Z M7 17 V20 M11 17 V20 M15 17 V20 M19 17 V20 M8 10 H16 V14 H8 Z</StreamGeometry>
+    <StreamGeometry x:Key="IconMonitor">M3 5 H21 V17 H3 Z M9 21 H15 M12 17 V21</StreamGeometry>
+    <StreamGeometry x:Key="IconDatabase">M4 6 C4 4.3 7.6 3 12 3 C16.4 3 20 4.3 20 6 C20 7.7 16.4 9 12 9 C7.6 9 4 7.7 4 6 Z M4 6 V18 C4 19.7 7.6 21 12 21 C16.4 21 20 19.7 20 18 V6 M4 12 C4 13.7 7.6 15 12 15 C16.4 15 20 13.7 20 12</StreamGeometry>
+</ResourceDictionary>

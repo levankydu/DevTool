@@ -3,22 +3,13 @@ using Avalonia.Animation;
 using Avalonia.Animation.Easings;
 using Avalonia.Controls;
 using Avalonia.Input;
-using Avalonia.Input.Platform;
-using Avalonia.Interactivity;
 using Avalonia.Media;
 using Avalonia.Styling;
-using PathwayDevTool.Models;
-using PathwayDevTool.ViewModels;
-using System.ComponentModel;
-using ShapePath = Avalonia.Controls.Shapes.Path;
 
 namespace PathwayDevTool.Views;
 
 public partial class MainView : UserControl
 {
-    private ListSortDirection _servicesSortDir = ListSortDirection.Ascending;
-    private ListSortDirection _runningSortDir = ListSortDirection.Ascending;
-
     public MainView()
     {
         InitializeComponent();
@@ -68,31 +59,6 @@ public partial class MainView : UserControl
         _ = animation.RunAsync(PageHost);
     }
 
-    /// <summary>Copies the PID or port of a running service and briefly shows a check.</summary>
-    private async void CopyValue_Click(object? sender, RoutedEventArgs e)
-    {
-        if (sender is not Button button || button.DataContext is not Microservice svc) return;
-
-        var isPort = string.Equals(button.Tag as string, "port", StringComparison.OrdinalIgnoreCase);
-        var value = isPort ? svc.Port : svc.ProcessId;
-        if (value <= 0) return;
-
-        var clipboard = TopLevel.GetTopLevel(this)?.Clipboard;
-        if (clipboard is null) return;
-        await clipboard.SetTextAsync(value.ToString());
-
-        if (button.Content is not Panel panel) return;
-        var copyGlyph = panel.Children.OfType<ShapePath>().FirstOrDefault(p => p.Name == "CopyGlyph");
-        var checkGlyph = panel.Children.OfType<ShapePath>().FirstOrDefault(p => p.Name == "CheckGlyph");
-        if (copyGlyph is null || checkGlyph is null) return;
-
-        copyGlyph.IsVisible = false;
-        checkGlyph.IsVisible = true;
-        await Task.Delay(900);
-        checkGlyph.IsVisible = false;
-        copyGlyph.IsVisible = true;
-    }
-
     private void MainView_KeyDown(object? sender, KeyEventArgs e)
     {
         if (e.Key == Key.F && e.KeyModifiers.HasFlag(KeyModifiers.Control))
@@ -106,29 +72,5 @@ public partial class MainView : UserControl
             SearchBox.Text = string.Empty;
             e.Handled = true;
         }
-    }
-
-    private void ServicesDataGrid_Sorting(object? sender, DataGridColumnEventArgs e)
-    {
-        e.Handled = true;
-        if (!string.Equals(e.Column.Header?.ToString(), "SERVICE", StringComparison.OrdinalIgnoreCase)) return;
-        if (DataContext is not MainViewModel vm) return;
-
-        _servicesSortDir = _servicesSortDir == ListSortDirection.Ascending
-            ? ListSortDirection.Descending
-            : ListSortDirection.Ascending;
-        vm.SortStoppedServices(_servicesSortDir);
-    }
-
-    private void RunningDataGrid_Sorting(object? sender, DataGridColumnEventArgs e)
-    {
-        e.Handled = true;
-        if (!string.Equals(e.Column.Header?.ToString(), "SERVICE", StringComparison.OrdinalIgnoreCase)) return;
-        if (DataContext is not MainViewModel vm) return;
-
-        _runningSortDir = _runningSortDir == ListSortDirection.Ascending
-            ? ListSortDirection.Descending
-            : ListSortDirection.Ascending;
-        vm.SortRunningServices(_runningSortDir);
     }
 }

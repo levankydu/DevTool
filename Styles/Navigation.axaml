@@ -1,0 +1,145 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===================== Sidebar navigation ===================== -->
+    <Style Selector="ListBox.nav">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Padding" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem">
+        <Setter Property="Padding" Value="10,9"/>
+        <Setter Property="Margin" Value="0,2"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Foreground" Duration="0:0:0.12"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <!-- AccentText, not Accent: accent-colored text on the AccentSubtle fill needs the lighter (dark theme) or deeper
+         (light theme) step to stay readable. The selection bar keeps the full accent. -->
+    <Style Selector="ListBox.nav ListBoxItem:selected">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleHoverBrush}"/>
+    </Style>
+
+    <!-- Collapsible sidebar: the Border animates its width; texts/badges hide via IsVisible bindings. -->
+    <Style Selector="Border.sidebar">
+        <Setter Property="Width" Value="252"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Width" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.sidebar.collapsed">
+        <Setter Property="Width" Value="68"/>
+    </Style>
+    <!-- Margin lives in styles (not on the element) so the collapsed state can override it:
+         the logo is centered on the same axis as the nav icons (both sit in a 43 px column). -->
+    <Style Selector="Grid.sidebar-brand">
+        <Setter Property="Margin" Value="8,0,8,22"/>
+    </Style>
+    <Style Selector="Grid.sidebar-brand.collapsed">
+        <Setter Property="Margin" Value="0,0,0,22"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Grid.nav-item.collapsed">
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="TextBlock.sidebar-label">
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.12"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="TextBlock.sidebar-label.collapsed">
+        <Setter Property="Opacity" Value="0"/>
+    </Style>
+    <!-- Collapse/expand row: same padding, radius and icon box as a nav item, so it lines up with them. -->
+    <Style Selector="Button.sidebar-toggle">
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="Padding" Value="10,9"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="CornerRadius" Value="7"/>
+    </Style>
+    <Style Selector="Button.sidebar-toggle:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+    <Style Selector="Button.sidebar-toggle.collapsed">
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+    </Style>
+
+    <!-- Nav items when collapsed: a wider, taller content box (33 x 25) around the 17 px icon leaves room
+         for the count badge on its upper-right corner; total row height stays the same (35 px). -->
+    <Style Selector="ListBox.nav.collapsed ListBoxItem">
+        <Setter Property="Padding" Value="5,5"/>
+    </Style>
+    <Style Selector="Panel.nav-panel.collapsed">
+        <Setter Property="MinHeight" Value="25"/>
+    </Style>
+    <Style Selector="Border.nav-bar">
+        <Setter Property="Margin" Value="-10,0,0,0"/>
+    </Style>
+    <Style Selector="Border.nav-bar.collapsed">
+        <Setter Property="Margin" Value="-5,0,0,0"/>
+    </Style>
+    <Style Selector="Border.nav-badge">
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource SidebarBackgroundBrush}"/>
+        <Setter Property="BorderThickness" Value="1.5"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="MinWidth" Value="16"/>
+        <Setter Property="Height" Value="16"/>
+        <Setter Property="Padding" Value="3,0"/>
+    </Style>
+    <Style Selector="Border.nav-badge TextBlock">
+        <Setter Property="FontSize" Value="9"/>
+        <Setter Property="FontWeight" Value="Bold"/>
+        <Setter Property="Foreground" Value="{DynamicResource OnAccentBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- Resources panel in the sidebar: the small tinted square that carries each metric's icon. -->
+    <Style Selector="Border.resource-tile">
+        <Setter Property="Width" Value="24"/>
+        <Setter Property="Height" Value="24"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- Console log list -->
+    <Style Selector="ListBox.log">
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="BorderThickness" Value="0"/>
+    </Style>
+    <Style Selector="ListBox.log ListBoxItem">
+        <Setter Property="Padding" Value="0,1"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Background" Value="Transparent"/>
+        <Setter Property="Foreground" Value="{DynamicResource ConsoleForegroundBrush}"/>
+    </Style>
+    <Style Selector="ListBox.log ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ConsoleHoverBrush}"/>
+    </Style>
+    <Style Selector="ListBox.log ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="Transparent"/>
+    </Style>
+    <Style Selector="ListBox.log ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ConsoleHoverBrush}"/>
+    </Style>
+</Styles>

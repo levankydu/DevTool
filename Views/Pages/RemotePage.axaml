@@ -1,0 +1,314 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PathwayDevTool.Views.Pages.RemotePage"
+             x:CompileBindings="False"
+             x:Name="Root">
+
+    <!-- Saved remote-server profiles, editor and drag-to-reorder cards. Shown by MainView while IsRemotePage is true. -->
+    <Grid>
+
+        <!-- Editor -->
+        <ScrollViewer IsVisible="{Binding IsEditingRemote}"
+                      HorizontalScrollBarVisibility="Disabled">
+            <Border Classes="card" Padding="20" MaxWidth="860"
+                    HorizontalAlignment="Stretch" Margin="0,0,0,10">
+                <StackPanel Spacing="16">
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="1">
+                            <TextBlock Text="{Binding RemoteEditorTitle}"
+                                       FontSize="15" FontWeight="DemiBold"/>
+                            <TextBlock Text="Saved in the app data folder — the password is encrypted on this machine (DPAPI)."
+                                       Classes="caption" TextWrapping="Wrap"/>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Orientation="Horizontal"
+                                    Spacing="8" VerticalAlignment="Center">
+                            <Button Classes="action ghost" Content="Cancel"
+                                    Command="{Binding CancelRemoteProfileCommand}"/>
+                            <Button Classes="action success-subtle" Content="Save"
+                                    MinWidth="86"
+                                    Command="{Binding SaveRemoteProfileCommand}"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,14,*">
+                        <StackPanel Grid.Column="0" Spacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="PROFILE NAME" Classes="section"/>
+                                <TextBox Text="{Binding EditingRemoteProfile.Name}"
+                                         PlaceholderText="e.g. Staging gateway"/>
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="HOST / IP" Classes="section"/>
+                                <TextBox Text="{Binding EditingRemoteProfile.Host}"
+                                         PlaceholderText="192.168.x.x or server.domain"/>
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="USERNAME" Classes="section"/>
+                                <TextBox Text="{Binding EditingRemoteProfile.UserName}"
+                                         PlaceholderText="Leave empty to be asked"/>
+                                <TextBlock Text="Password is optional — leave empty and you will be prompted."
+                                           Classes="caption"/>
+                            </StackPanel>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Spacing="12">
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="TARGET OS" Classes="section"/>
+                                <StackPanel Orientation="Horizontal" Spacing="8">
+                                    <Button Content="Windows" Classes="action"
+                                            Classes.in-collection="{Binding EditingRemoteProfile.IsWindowsProfile}"
+                                            Command="{Binding SetRemoteOsCommand}"
+                                            CommandParameter="Windows"
+                                            ToolTip.Tip="Remote desktop (RDP)"/>
+                                    <Button Content="Linux" Classes="action"
+                                            Classes.in-collection="{Binding EditingRemoteProfile.IsLinuxProfile}"
+                                            Command="{Binding SetRemoteOsCommand}"
+                                            CommandParameter="Linux"
+                                            ToolTip.Tip="SSH shell"/>
+                                </StackPanel>
+                            </StackPanel>
+                            <StackPanel Spacing="4" Width="150"
+                                        HorizontalAlignment="Left">
+                                <TextBlock Text="PORT" Classes="section"/>
+                                <TextBox Text="{Binding EditingRemoteProfile.Port}"
+                                         PlaceholderText="3389 / 22"/>
+                            </StackPanel>
+                            <StackPanel Spacing="4">
+                                <TextBlock Text="PASSWORD" Classes="section"/>
+                                <TextBox PasswordChar="●"
+                                         Text="{Binding EditingRemoteProfile.PasswordPlain}"
+                                         PlaceholderText="Stored encrypted, never shown again"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Spacing="6"
+                                IsVisible="{Binding EditingRemoteProfile.IsLinuxProfile}">
+                        <TextBlock Text="SSH KEY (PEM)" Classes="section"/>
+                        <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                            <TextBox Text="{Binding EditingRemoteProfile.PemPath}"
+                                     PlaceholderText="Leave empty to authenticate by password"/>
+                            <Button Grid.Column="1" Classes="action secondary"
+                                    Content="Browse..."
+                                    Command="{Binding BrowsePemFileCommand}"
+                                    VerticalAlignment="Center"/>
+                        </Grid>
+                    </StackPanel>
+
+                    <StackPanel Spacing="6"
+                                IsVisible="{Binding EditingRemoteProfile.IsWindowsProfile}">
+                        <TextBlock Text="REMOTE APPLICATION" Classes="section"/>
+                        <StackPanel Orientation="Horizontal" Spacing="8">
+                            <Button Content="Windows RDP (mstsc)" Classes="action"
+                                    Classes.in-collection="{Binding EditingRemoteProfile.UseBuiltinRdp}"
+                                    Command="{Binding SetRdpBuiltInCommand}"/>
+                            <Button Content="Custom application..." Classes="action"
+                                    Classes.in-collection="{Binding EditingRemoteProfile.UseBuiltinRdp, Converter={StaticResource InverseBoolConverter}}"
+                                    Command="{Binding SetRdpCustomCommand}"/>
+                        </StackPanel>
+                        <StackPanel Spacing="6"
+                                    IsVisible="{Binding EditingRemoteProfile.UseBuiltinRdp, Converter={StaticResource InverseBoolConverter}}">
+                            <Grid ColumnDefinitions="*,Auto" ColumnSpacing="8">
+                                <TextBox Text="{Binding EditingRemoteProfile.RdpClientPath}"
+                                         PlaceholderText="Path to the local remote-desktop application (.exe)"/>
+                                <Button Grid.Column="1" Classes="action secondary"
+                                        Content="Browse..."
+                                        Command="{Binding BrowseRdpClientCommand}"
+                                        VerticalAlignment="Center"/>
+                            </Grid>
+                            <TextBox Text="{Binding EditingRemoteProfile.RdpClientArgs}"
+                                     PlaceholderText="Optional arguments — tokens {host} {port} {user} {password} are replaced"/>
+                        </StackPanel>
+                    </StackPanel>
+
+                </StackPanel>
+            </Border>
+        </ScrollViewer>
+
+        <!-- Saved profiles -->
+        <Grid IsVisible="{Binding IsEditingRemote, Converter={StaticResource InverseBoolConverter}}">
+            <!-- The list row is "*" so the ScrollViewer gets a bounded viewport; an Auto row would
+                 measure it with infinite height and it would never scroll. -->
+            <Grid RowDefinitions="Auto,*">
+
+                <Border Grid.Row="0" CornerRadius="8"
+                        Background="{DynamicResource ControlFillBrush}"
+                        HorizontalAlignment="Left" Padding="3" Margin="0,0,0,4"
+                        IsVisible="{Binding HasRemoteProfiles}">
+                    <StackPanel Orientation="Horizontal" Spacing="2">
+                        <Button Classes="seg" Content="All"
+                                Classes.active="{Binding IsRemoteCategoryAll}"
+                                Command="{Binding SetRemoteCategoryCommand}"
+                                CommandParameter="All"/>
+                        <Button Classes="seg" Content="Windows"
+                                Classes.active="{Binding IsRemoteCategoryWindows}"
+                                Command="{Binding SetRemoteCategoryCommand}"
+                                CommandParameter="Windows"/>
+                        <Button Classes="seg" Content="Linux"
+                                Classes.active="{Binding IsRemoteCategoryLinux}"
+                                Command="{Binding SetRemoteCategoryCommand}"
+                                CommandParameter="Linux"/>
+                    </StackPanel>
+                </Border>
+
+                <Grid Grid.Row="1" RowDefinitions="*" ClipToBounds="True">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                  IsVisible="{Binding HasRemoteCategoryProfiles}">
+                        <ItemsControl ItemsSource="{Binding RemoteCategoryProfiles}"
+                                      Margin="0,4,0,8">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel Orientation="Horizontal"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                            <ItemsControl.ItemTemplate>
+                                <DataTemplate>
+                                    <Border Classes="card inner tinted hover-lift" Width="330"
+                                            Margin="0,0,12,12" Padding="15"
+                                            PointerPressed="RemoteCard_PointerPressed"
+                                            PointerMoved="RemoteCard_PointerMoved"
+                                            PointerReleased="RemoteCard_PointerReleased"
+                                            PointerCaptureLost="RemoteCard_PointerCaptureLost">
+                                        <Grid RowDefinitions="Auto,Auto,Auto">
+
+                                            <Grid ColumnDefinitions="Auto,*,Auto">
+                                                <Border Width="30" Height="30" CornerRadius="8"
+                                                        Background="{DynamicResource AccentSubtleBrush}"
+                                                        VerticalAlignment="Center">
+                                                    <Panel HorizontalAlignment="Center"
+                                                           VerticalAlignment="Center">
+                                                        <Path Data="{StaticResource IconMonitor}"
+                                                              Stroke="{DynamicResource AccentTextBrush}"
+                                                              StrokeThickness="1.5" Width="15" Height="15"
+                                                              Stretch="Uniform"
+                                                              IsVisible="{Binding IsWindowsProfile}"/>
+                                                        <Path Data="{StaticResource IconTerminal}"
+                                                              Stroke="{DynamicResource AccentTextBrush}"
+                                                              StrokeThickness="1.5" Width="15" Height="15"
+                                                              Stretch="Uniform"
+                                                              IsVisible="{Binding IsLinuxProfile}"/>
+                                                    </Panel>
+                                                </Border>
+                                                <StackPanel Grid.Column="1" Margin="9,0,8,0"
+                                                            VerticalAlignment="Center" Spacing="1">
+                                                    <TextBlock Text="{Binding Name}" FontSize="13"
+                                                               FontWeight="DemiBold"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Text="{Binding HostPortText}"
+                                                               Classes="caption mono"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                </StackPanel>
+                                                <Border Grid.Column="2" Classes="pill">
+                                                    <TextBlock Text="{Binding OsType}"/>
+                                                </Border>
+                                            </Grid>
+
+                                            <StackPanel Grid.Row="1" Margin="0,10,0,0" Spacing="2">
+                                                <TextBlock Text="{Binding UserName}"
+                                                           Classes="caption"
+                                                           TextTrimming="CharacterEllipsis"
+                                                           ToolTip.Tip="Username"/>
+                                                <TextBlock Text="{Binding PasswordStatusText}"
+                                                           Classes="caption"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                            </StackPanel>
+
+                                            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto"
+                                                  Margin="0,12,0,0">
+                                                <Button Classes="primary"
+                                                        MinWidth="92" MinHeight="30"
+                                                        Command="{Binding DataContext.ConnectRemoteProfileCommand, ElementName=Root}"
+                                                        CommandParameter="{Binding}"
+                                                        ToolTip.Tip="Open a remote session">
+                                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                                        <Path Data="{StaticResource IconPlay}"
+                                                              Fill="{Binding $parent[Button].Foreground}"
+                                                              Width="10" Height="10"
+                                                              Stretch="Uniform"
+                                                              VerticalAlignment="Center"/>
+                                                        <TextBlock Text="Connect"
+                                                                   Foreground="{Binding $parent[Button].Foreground}"
+                                                                   VerticalAlignment="Center"/>
+                                                    </StackPanel>
+                                                </Button>
+
+                                                <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                                            Spacing="6">
+                                                    <Button Classes="icon-btn"
+                                                            Command="{Binding DataContext.EditRemoteProfileCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Edit profile">
+                                                        <Path Data="{StaticResource IconPencil}"
+                                                              Stroke="{Binding $parent[Button].Foreground}"
+                                                              StrokeThickness="1.6" Width="14" Height="14"
+                                                              Stretch="Uniform"/>
+                                                    </Button>
+                                                    <Button Classes="icon-btn danger-hover"
+                                                            Command="{Binding DataContext.DeleteRemoteProfileCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}"
+                                                            ToolTip.Tip="Delete profile">
+                                                        <Path Data="{StaticResource IconTrash}"
+                                                              Stroke="{Binding $parent[Button].Foreground}"
+                                                              StrokeThickness="1.6" Width="14" Height="14"
+                                                              Stretch="Uniform"/>
+                                                    </Button>
+                                                </StackPanel>
+                                            </Grid>
+                                        </Grid>
+                                    </Border>
+                                </DataTemplate>
+                            </ItemsControl.ItemTemplate>
+                        </ItemsControl>
+                    </ScrollViewer>
+
+                    <Border x:Name="RemoteDropIndicator"
+                            IsVisible="False"
+                            IsHitTestVisible="False"
+                            HorizontalAlignment="Left"
+                            VerticalAlignment="Top"
+                            Width="3"
+                            CornerRadius="2"
+                            Background="{DynamicResource AccentBrush}"
+                            BoxShadow="0 0 8 0 #556564DB"/>
+                </Grid>
+
+                <StackPanel Grid.Row="1"
+                            IsVisible="{Binding HasRemoteProfiles, Converter={StaticResource InverseBoolConverter}}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Spacing="8" MaxWidth="380">
+                    <Border Width="52" Height="52" CornerRadius="14"
+                            Background="{DynamicResource ControlFillBrush}"
+                            HorizontalAlignment="Center">
+                        <Path Data="{StaticResource IconServer}"
+                              Stroke="{DynamicResource TextTertiaryBrush}"
+                              StrokeThickness="1.6" Width="22" Height="22"
+                              Stretch="Uniform" HorizontalAlignment="Center"
+                              VerticalAlignment="Center"/>
+                    </Border>
+                    <TextBlock Text="No profiles yet" FontSize="15"
+                               FontWeight="DemiBold" HorizontalAlignment="Center"/>
+                    <TextBlock Text="Save a connection profile, then connect with one click."
+                               Classes="caption" TextAlignment="Center" TextWrapping="Wrap"/>
+                    <Button Classes="secondary action"
+                            Content="Create the first profile"
+                            Command="{Binding NewRemoteProfileCommand}"
+                            HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                </StackPanel>
+
+                <StackPanel Grid.Row="1"
+                            IsVisible="{Binding ShowRemoteCategoryEmpty}"
+                            HorizontalAlignment="Center" VerticalAlignment="Center"
+                            Spacing="6">
+                    <TextBlock Text="{Binding RemoteCategoryEmptyText}"
+                               FontSize="14" FontWeight="DemiBold"
+                               HorizontalAlignment="Center"/>
+                    <TextBlock Text="Switch to a different category above to see the saved profiles."
+                               Classes="caption" TextAlignment="Center"
+                               TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                               MaxWidth="330"/>
+                </StackPanel>
+            </Grid>
+        </Grid>
+    </Grid>
+</UserControl>

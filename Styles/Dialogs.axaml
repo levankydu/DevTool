@@ -1,0 +1,26 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===================== Dialogs (built in AvaloniaDialogService) ===================== -->
+    <Style Selector="Window.dialog">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon > TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon.warning">
+        <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon.warning > TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon.error">
+        <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon.error > TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+    </Style>
+</Styles>

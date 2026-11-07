@@ -1,0 +1,224 @@
+<Styles xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===================== Cards / badges / pills ===================== -->
+    <Style Selector="Border.card">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="BoxShadow" Value="0 2 12 0 #26000000"/>
+    </Style>
+    <!-- The surface of every page card (services, remote, frontend, settings, the Resources panel). It is the card
+         color, not ControlFill, so buttons and inputs placed on it stand out from it. -->
+    <Style Selector="Border.card.inner">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+        <Setter Property="BoxShadow" Value="none"/>
+        <Setter Property="CornerRadius" Value="8"/>
+    </Style>
+
+    <!-- ===== List cards (services, remote servers, frontends) =====
+         .tinted: a wash of color from the top-left corner (Colors.axaml CardTint*); service cards add their group.
+         .hover-lift: on hover the card rises 3 px, its shadow deepens and its border brightens (180 ms, ease-out).
+         .dragging (set in code while a remote card is dragged): no transform transition, so the card follows the
+         pointer without lag. The selectors carry .card.inner so they outrank its "BoxShadow none". -->
+    <Style Selector="Border.card.inner.tinted">
+        <Setter Property="Background" Value="{DynamicResource CardTintBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.tinted.core">
+        <Setter Property="Background" Value="{DynamicResource CardTintCoreBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.tinted.gateway">
+        <Setter Property="Background" Value="{DynamicResource CardTintGatewayBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.tinted.realtime">
+        <Setter Property="Background" Value="{DynamicResource CardTintRealtimeBrush}"/>
+    </Style>
+
+    <Style Selector="Border.card.inner.hover-lift">
+        <Setter Property="RenderTransform" Value="translateY(0px)"/>
+        <Setter Property="BoxShadow" Value="0 1 2 0 #14000000"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.card.inner.hover-lift:pointerover">
+        <Setter Property="RenderTransform" Value="translateY(-3px)"/>
+        <Setter Property="BoxShadow" Value="0 10 24 -6 #40000000"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.hover-lift.dragging">
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+            </Transitions>
+        </Setter>
+    </Style>
+
+    <!-- Icon tile and group pill of a service card: the accent for Service, the group hue otherwise. -->
+    <Style Selector="Border.group-tile">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.group-tile Path">
+        <Setter Property="Stroke" Value="{DynamicResource AccentTextBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.group">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+        <Setter Property="BorderBrush" Value="Transparent"/>
+    </Style>
+    <Style Selector="Border.pill.group TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+    </Style>
+    <!-- Core (sky) -->
+    <Style Selector="Border.group-tile.core">
+        <Setter Property="Background" Value="{DynamicResource GroupCoreSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.group-tile.core Path">
+        <Setter Property="Stroke" Value="{DynamicResource GroupCoreTextBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.group.core">
+        <Setter Property="Background" Value="{DynamicResource GroupCoreSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.group.core TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource GroupCoreTextBrush}"/>
+    </Style>
+    <!-- Gateway (purple) -->
+    <Style Selector="Border.group-tile.gateway">
+        <Setter Property="Background" Value="{DynamicResource GroupGatewaySubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.group-tile.gateway Path">
+        <Setter Property="Stroke" Value="{DynamicResource GroupGatewayTextBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.group.gateway">
+        <Setter Property="Background" Value="{DynamicResource GroupGatewaySubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.group.gateway TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource GroupGatewayTextBrush}"/>
+    </Style>
+    <!-- Realtime (pink) -->
+    <Style Selector="Border.group-tile.realtime">
+        <Setter Property="Background" Value="{DynamicResource GroupRealtimeSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.group-tile.realtime Path">
+        <Setter Property="Stroke" Value="{DynamicResource GroupRealtimeTextBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.group.realtime">
+        <Setter Property="Background" Value="{DynamicResource GroupRealtimeSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.group.realtime TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource GroupRealtimeTextBrush}"/>
+    </Style>
+
+    <Style Selector="Border.card.inner.service.in-collection">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentStrokeBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.service.in-collection:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentStrokeHoverBrush}"/>
+    </Style>
+    <!-- Service state on the card border. Declared after the collection rules so it wins over the collection accent (the
+         check button still shows membership): green once the service runs, the start-up progress bar's amber while it
+         starts or restarts under dotnet watch. The hover-lift BrushTransition animates the change. -->
+    <Style Selector="Border.card.inner.service.state-running">
+        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.service.state-running:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource SuccessTextBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.service.state-starting">
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+    </Style>
+    <Style Selector="Border.card.inner.service.state-starting:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}"/>
+    </Style>
+    <!-- One stat (CPU / RAM / PID / PORT) of a service card: always laid out so the card keeps its height; CPU, RAM and
+         PID are dimmed while the service is not running. -->
+    <Style Selector="StackPanel.card-stat">
+        <Setter Property="Spacing" Value="1"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <DoubleTransition Property="Opacity" Duration="0:0:0.18"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="StackPanel.card-stat.idle">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+
+    <Style Selector="Border.badge">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="MinWidth" Value="22"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="Padding" Value="7,0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.badge TextBlock">
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <Style Selector="Border.pill">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="999"/>
+        <Setter Property="Padding" Value="9,3"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.18"/>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.pill TextBlock">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.success">
+        <Setter Property="Background" Value="{DynamicResource SuccessSubtleBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource SuccessStrokeBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.success TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.failed">
+        <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource DangerStrokeBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.failed TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.building">
+        <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningStrokeBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.building TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}"/>
+    </Style>
+    <Style Selector="Border.pill.cancelled">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
+    </Style>
+
+    <Style Selector="Border.keycap">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="Padding" Value="7,3"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.keycap TextBlock">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+    </Style>
+</Styles>

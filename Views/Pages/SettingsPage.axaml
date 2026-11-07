@@ -1,0 +1,246 @@
+<UserControl xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             x:Class="PathwayDevTool.Views.Pages.SettingsPage"
+             x:CompileBindings="False"
+             x:Name="Root">
+
+    <!-- Workspace, appearance, shortcuts, development and about cards. Shown by MainView while IsSettingsPage is true. -->
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+        <StackPanel HorizontalAlignment="Stretch"
+                    Margin="0,0,0,24" Spacing="16">
+
+            <Border Classes="card inner" Padding="18">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="32" Height="32" CornerRadius="8"
+                                Background="{DynamicResource AccentSubtleBrush}"
+                                VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconFolder}"
+                                  Stroke="{DynamicResource AccentBrush}"
+                                  StrokeThickness="1.5" Width="16" Height="16"
+                                  Stretch="Uniform" HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                                    VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="Workspace" FontSize="15" FontWeight="SemiBold"/>
+                            <TextBlock Text="Startup behavior and local data."
+                                       Classes="caption"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Solution" FontSize="13"/>
+                            <TextBlock Text="{Binding SolutionPath, FallbackValue='No solution loaded', TargetNullValue='No solution loaded'}"
+                                       Classes="caption mono" TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding SolutionPath}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="secondary action"
+                                Margin="16,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding LoadCommand}"
+                                Content="{Binding LoadActionText}"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource StrokeSubtleBrush}"/>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Remember last solution path" FontSize="13"/>
+                            <TextBlock Text="Reload the previous workspace automatically on startup."
+                                       Classes="caption"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding SaveRecentPaths}"
+                                      OnContent="On" OffContent="Off"
+                                      VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <Border Height="1" Background="{DynamicResource StrokeSubtleBrush}"/>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="App data" FontSize="13"/>
+                            <TextBlock Text="{Binding AppDataPath}" Classes="caption mono"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding AppDataPath}"/>
+                        </StackPanel>
+                        <Button Grid.Column="1" Classes="secondary action"
+                                Margin="16,0,0,0" VerticalAlignment="Center"
+                                Command="{Binding OpenAppDataFolderCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <Path Data="{StaticResource IconFolder}"
+                                      Stroke="{Binding $parent[Button].Foreground}"
+                                      StrokeThickness="1.5" Width="13" Height="13"
+                                      Stretch="Uniform" VerticalAlignment="Center"/>
+                                <TextBlock Text="Open folder"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== Appearance ===== -->
+            <Border Classes="card inner" Padding="18">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="32" Height="32" CornerRadius="8"
+                                Background="{DynamicResource AccentSubtleBrush}"
+                                VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconMoon}"
+                                  Stroke="{DynamicResource AccentBrush}"
+                                  StrokeThickness="1.5" Width="16" Height="16"
+                                  StrokeLineCap="Round" StrokeJoin="Round"
+                                  Stretch="Uniform" HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                                    VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="Appearance" FontSize="15" FontWeight="SemiBold"/>
+                            <TextBlock Text="Theme and look of the application."
+                                       Classes="caption"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Dark mode" FontSize="13"/>
+                            <TextBlock Text="Use a dark or light theme for the application."
+                                       Classes="caption"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding IsDarkMode}"
+                                      OnContent="On" OffContent="Off"
+                                      VerticalAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <!-- ===== Keyboard shortcuts ===== -->
+            <Border Classes="card inner" Padding="18">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="32" Height="32" CornerRadius="8"
+                                Background="{DynamicResource AccentSubtleBrush}"
+                                VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconKeyboard}"
+                                  Stroke="{DynamicResource AccentBrush}"
+                                  StrokeThickness="1.5" Width="16" Height="16"
+                                  StrokeLineCap="Round" StrokeJoin="Round"
+                                  Stretch="Uniform" HorizontalAlignment="Center"
+                                  VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                                    VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="Keyboard shortcuts" FontSize="15"
+                                       FontWeight="SemiBold"/>
+                            <TextBlock Text="Work without leaving the keyboard."
+                                       Classes="caption"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Grid ColumnDefinitions="150,*">
+                        <Border Classes="keycap" HorizontalAlignment="Left">
+                            <TextBlock Text="Ctrl + O" Classes="mono"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="Load or unload the solution"
+                                   Classes="subtitle" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="150,*">
+                        <Border Classes="keycap" HorizontalAlignment="Left">
+                            <TextBlock Text="Ctrl + B" Classes="mono"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="Collapse or expand the sidebar"
+                                   Classes="subtitle" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="150,*">
+                        <Border Classes="keycap" HorizontalAlignment="Left">
+                            <TextBlock Text="Ctrl + F" Classes="mono"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="Focus the service search box"
+                                   Classes="subtitle" VerticalAlignment="Center"/>
+                    </Grid>
+                    <Grid ColumnDefinitions="150,*">
+                        <Border Classes="keycap" HorizontalAlignment="Left">
+                            <TextBlock Text="Esc" Classes="mono"/>
+                        </Border>
+                        <TextBlock Grid.Column="1" Text="Clear the service search"
+                                   Classes="subtitle" VerticalAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+            <!-- ===== Development ===== -->
+            <Border Classes="card inner" Padding="18">
+                <StackPanel Spacing="14">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <Border Width="32" Height="32" CornerRadius="8"
+                            Background="{DynamicResource AccentSubtleBrush}"
+                            VerticalAlignment="Center">
+                            <Path Data="{StaticResource IconCode}"
+                                Stroke="{DynamicResource AccentBrush}"
+                                StrokeThickness="1.5" Width="16" Height="16"
+                                StrokeLineCap="Round" StrokeJoin="Round"
+                                Stretch="Uniform" HorizontalAlignment="Center"
+                                VerticalAlignment="Center"/>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                            VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="Development" FontSize="15"
+                                FontWeight="SemiBold"/>
+                            <TextBlock Text="How backend services are started."
+                                Classes="caption"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Backend hot reload toggle -->
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Backend hot reload" FontSize="13"/>
+                            <TextBlock Text="Run .NET services with dotnet watch. Saving backend code shows Hot reload, then returns to Running when the service is back up. Applies to services started after enabling."
+                                Classes="caption"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding ApplyHotReload}"
+                            OnContent="On" OffContent="Off"
+                            VerticalAlignment="Center"/>
+                    </Grid>
+
+                    <!-- Expose Process ID toggle -->
+                    <Grid ColumnDefinitions="*,Auto">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Expose Process ID" FontSize="13"/>
+                            <TextBlock Text="Run services via build → exe/dll so ProcessId points at a real debuggable process. Off runs dotnet run directly (faster, but ProcessId is the dotnet host)."
+                                Classes="caption"/>
+                        </StackPanel>
+                        <ToggleSwitch Grid.Column="1" IsChecked="{Binding ExposeProcessId}"
+                            OnContent="On" OffContent="Off"
+                            VerticalAlignment="Center"/>
+                    </Grid>
+                </StackPanel>
+            </Border>
+
+            <Border Classes="card inner" Padding="18">
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Image Source="/Assets/logo.png" Width="32" Height="32"
+                           VerticalAlignment="Center"
+                           RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                    <StackPanel Grid.Column="1" Margin="10,0,0,0"
+                                VerticalAlignment="Center" Spacing="2">
+                        <TextBlock Text="Pathway Dev Tool" FontSize="15"
+                                   FontWeight="SemiBold"/>
+                        <TextBlock Text="{Binding AppVersion, StringFormat='Version {0}'}"
+                                   Classes="caption"/>
+                        <TextBlock Text="Microservice workspace for local development."
+                                   Classes="caption"/>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
+                                VerticalAlignment="Center">
+                        <Button Classes="secondary action" Content="About"
+                                Command="{Binding AboutCommand}"/>
+                        <Button Classes="danger-subtle action" Content="Exit"
+                                Command="{Binding ExitCommand}"/>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</UserControl>

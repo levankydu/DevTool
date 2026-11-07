@@ -1,0 +1,183 @@
+<ResourceDictionary xmlns="https://github.com/avaloniaui"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== Theme-dependent colors: every semantic brush has a Dark and a Light value.
+         Views must reference them with DynamicResource so a theme switch repaints live.
+
+         Palette: neutral graphite (Dark) / cool off-white (Light) with ONE accent, the indigo of the logo
+         (Assets/logo.png, #6564DB). Contrast (WCAG): white on Accent 4.8:1; AccentText on cards ≥ 6:1;
+         TextTertiary on cards ≥ 4.2:1 (Dark) / 5:1 (Light). Status colors (success / warning / danger) are
+         only used for state, never for decoration.
+         Services/Ui/WindowChrome.cs mirrors AppBackgroundBrush and TextPrimaryBrush for the native title bar:
+         change those two together with it. ===== -->
+    <ResourceDictionary.ThemeDictionaries>
+        <ResourceDictionary x:Key="Dark">
+            <!-- Fluent controls (toggles, check boxes, focus) read the accent ramp; dark uses the lighter steps. -->
+            <Color x:Key="SystemAccentColor">#6564DB</Color>
+            <Color x:Key="SystemAccentColorLight1">#7C7BE6</Color>
+            <Color x:Key="SystemAccentColorLight2">#9594EF</Color>
+            <Color x:Key="SystemAccentColorLight3">#B3B2F6</Color>
+            <Color x:Key="SystemAccentColorDark1">#5655C4</Color>
+            <Color x:Key="SystemAccentColorDark2">#4746A8</Color>
+            <Color x:Key="SystemAccentColorDark3">#38378A</Color>
+
+            <!-- Surfaces, darkest to lightest: app < sidebar < card < control -->
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#0D0E12"/>
+            <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#111217"/>
+            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#17181E"/>
+            <SolidColorBrush x:Key="CardHoverBrush" Color="#1C1D25"/>
+            <SolidColorBrush x:Key="ControlFillBrush" Color="#1F2129"/>
+            <SolidColorBrush x:Key="ControlFillHoverBrush" Color="#272A34"/>
+            <SolidColorBrush x:Key="ControlFillPressedBrush" Color="#1A1C23"/>
+            <SolidColorBrush x:Key="StrokeSubtleBrush" Color="#262833"/>
+            <SolidColorBrush x:Key="StrokeStrongBrush" Color="#383B4A"/>
+
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#ECEDF5"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A2A5B8"/>
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#777B90"/>
+
+            <SolidColorBrush x:Key="AccentBrush" Color="#6564DB"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#7372E4"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#5857C9"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#1F1F3D"/>
+            <SolidColorBrush x:Key="AccentSubtleHoverBrush" Color="#28284F"/>
+            <SolidColorBrush x:Key="AccentTextBrush" Color="#A9A8FF"/>
+            <SolidColorBrush x:Key="AccentStrokeBrush" Color="#3E3D86"/>
+            <SolidColorBrush x:Key="AccentStrokeHoverBrush" Color="#4C4BA0"/>
+            <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+
+            <SolidColorBrush x:Key="SuccessBrush" Color="#3FCF8E"/>
+            <SolidColorBrush x:Key="SuccessTextBrush" Color="#7EE2B0"/>
+            <SolidColorBrush x:Key="SuccessSubtleBrush" Color="#10261C"/>
+            <SolidColorBrush x:Key="SuccessSubtleHoverBrush" Color="#153325"/>
+            <SolidColorBrush x:Key="SuccessStrokeBrush" Color="#1E4A35"/>
+            <SolidColorBrush x:Key="SuccessStrokeHoverBrush" Color="#275E44"/>
+
+            <SolidColorBrush x:Key="DangerBrush" Color="#F2707A"/>
+            <SolidColorBrush x:Key="DangerTextBrush" Color="#FFA3AA"/>
+            <SolidColorBrush x:Key="DangerSubtleBrush" Color="#2B1418"/>
+            <SolidColorBrush x:Key="DangerSubtleHoverBrush" Color="#381A1F"/>
+            <SolidColorBrush x:Key="DangerStrokeBrush" Color="#5A262D"/>
+            <SolidColorBrush x:Key="DangerStrokeHoverBrush" Color="#70303A"/>
+
+            <SolidColorBrush x:Key="WarningBrush" Color="#F0B43C"/>
+            <SolidColorBrush x:Key="WarningTextBrush" Color="#F7CE72"/>
+            <SolidColorBrush x:Key="WarningSubtleBrush" Color="#2A2112"/>
+            <SolidColorBrush x:Key="WarningSubtleHoverBrush" Color="#362A16"/>
+            <SolidColorBrush x:Key="WarningStrokeBrush" Color="#56411C"/>
+            <SolidColorBrush x:Key="WarningStrokeHoverBrush" Color="#6B5224"/>
+
+            <!-- Card colors. Every list card gets a soft wash of a hue from its top-left corner into the card color;
+                 service cards take their group's hue (Service = the accent, Core = sky, Gateway = purple, Realtime =
+                 pink). These hues stay clear of green / amber / red, which mean state. -->
+            <LinearGradientBrush x:Key="CardTintBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#1F1E3B"/>
+                <GradientStop Offset="0.75" Color="#17181E"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="CardTintCoreBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#13283A"/>
+                <GradientStop Offset="0.75" Color="#17181E"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="CardTintGatewayBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#261C3B"/>
+                <GradientStop Offset="0.75" Color="#17181E"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="CardTintRealtimeBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#2B1824"/>
+                <GradientStop Offset="0.75" Color="#17181E"/>
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="GroupCoreSubtleBrush" Color="#10283A"/>
+            <SolidColorBrush x:Key="GroupCoreTextBrush" Color="#7DD3FC"/>
+            <SolidColorBrush x:Key="GroupGatewaySubtleBrush" Color="#2A1A3D"/>
+            <SolidColorBrush x:Key="GroupGatewayTextBrush" Color="#D8B4FE"/>
+            <SolidColorBrush x:Key="GroupRealtimeSubtleBrush" Color="#351A2B"/>
+            <SolidColorBrush x:Key="GroupRealtimeTextBrush" Color="#F9A8D4"/>
+        </ResourceDictionary>
+
+        <ResourceDictionary x:Key="Light">
+            <!-- Fluent light uses the darker steps of the ramp for accent fills. -->
+            <Color x:Key="SystemAccentColor">#6564DB</Color>
+            <Color x:Key="SystemAccentColorLight1">#7C7BE6</Color>
+            <Color x:Key="SystemAccentColorLight2">#9594EF</Color>
+            <Color x:Key="SystemAccentColorLight3">#B3B2F6</Color>
+            <Color x:Key="SystemAccentColorDark1">#5655C4</Color>
+            <Color x:Key="SystemAccentColorDark2">#4746A8</Color>
+            <Color x:Key="SystemAccentColorDark3">#38378A</Color>
+
+            <!-- Surfaces: white cards on a cool off-white page; controls are a shade darker than cards -->
+            <SolidColorBrush x:Key="AppBackgroundBrush" Color="#F5F6FA"/>
+            <SolidColorBrush x:Key="SidebarBackgroundBrush" Color="#ECEEF5"/>
+            <SolidColorBrush x:Key="CardBackgroundBrush" Color="#FFFFFF"/>
+            <SolidColorBrush x:Key="CardHoverBrush" Color="#FAFAFD"/>
+            <SolidColorBrush x:Key="ControlFillBrush" Color="#F0F1F6"/>
+            <SolidColorBrush x:Key="ControlFillHoverBrush" Color="#E6E8F0"/>
+            <SolidColorBrush x:Key="ControlFillPressedBrush" Color="#DCDFE9"/>
+            <SolidColorBrush x:Key="StrokeSubtleBrush" Color="#E1E3EC"/>
+            <SolidColorBrush x:Key="StrokeStrongBrush" Color="#C6CAD8"/>
+
+            <SolidColorBrush x:Key="TextPrimaryBrush" Color="#15161E"/>
+            <SolidColorBrush x:Key="TextSecondaryBrush" Color="#4B4F63"/>
+            <SolidColorBrush x:Key="TextTertiaryBrush" Color="#6B6F84"/>
+
+            <SolidColorBrush x:Key="AccentBrush" Color="#6564DB"/>
+            <SolidColorBrush x:Key="AccentHoverBrush" Color="#5655C8"/>
+            <SolidColorBrush x:Key="AccentPressedBrush" Color="#4A49B3"/>
+            <SolidColorBrush x:Key="AccentSubtleBrush" Color="#ECECFC"/>
+            <SolidColorBrush x:Key="AccentSubtleHoverBrush" Color="#E0E0FA"/>
+            <SolidColorBrush x:Key="AccentTextBrush" Color="#4B49C0"/>
+            <SolidColorBrush x:Key="AccentStrokeBrush" Color="#C5C4F3"/>
+            <SolidColorBrush x:Key="AccentStrokeHoverBrush" Color="#ABAAEC"/>
+            <SolidColorBrush x:Key="OnAccentBrush" Color="#FFFFFF"/>
+
+            <SolidColorBrush x:Key="SuccessBrush" Color="#1A9F5B"/>
+            <SolidColorBrush x:Key="SuccessTextBrush" Color="#13774A"/>
+            <SolidColorBrush x:Key="SuccessSubtleBrush" Color="#E6F6EE"/>
+            <SolidColorBrush x:Key="SuccessSubtleHoverBrush" Color="#D6F0E2"/>
+            <SolidColorBrush x:Key="SuccessStrokeBrush" Color="#A8DCC0"/>
+            <SolidColorBrush x:Key="SuccessStrokeHoverBrush" Color="#86CDA7"/>
+
+            <SolidColorBrush x:Key="DangerBrush" Color="#D93A49"/>
+            <SolidColorBrush x:Key="DangerTextBrush" Color="#B42335"/>
+            <SolidColorBrush x:Key="DangerSubtleBrush" Color="#FDECEE"/>
+            <SolidColorBrush x:Key="DangerSubtleHoverBrush" Color="#FADADE"/>
+            <SolidColorBrush x:Key="DangerStrokeBrush" Color="#F2B3BB"/>
+            <SolidColorBrush x:Key="DangerStrokeHoverBrush" Color="#EA96A1"/>
+
+            <SolidColorBrush x:Key="WarningBrush" Color="#D98E04"/>
+            <SolidColorBrush x:Key="WarningTextBrush" Color="#8A5A00"/>
+            <SolidColorBrush x:Key="WarningSubtleBrush" Color="#FFF5DD"/>
+            <SolidColorBrush x:Key="WarningSubtleHoverBrush" Color="#FFEDC2"/>
+            <SolidColorBrush x:Key="WarningStrokeBrush" Color="#F0D28C"/>
+            <SolidColorBrush x:Key="WarningStrokeHoverBrush" Color="#E6BF5F"/>
+
+            <!-- Card colors (see the Dark dictionary): a wash of the hue into white. -->
+            <LinearGradientBrush x:Key="CardTintBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#EEEEFD"/>
+                <GradientStop Offset="0.75" Color="#FFFFFF"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="CardTintCoreBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#E7F3FE"/>
+                <GradientStop Offset="0.75" Color="#FFFFFF"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="CardTintGatewayBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#F4ECFE"/>
+                <GradientStop Offset="0.75" Color="#FFFFFF"/>
+            </LinearGradientBrush>
+            <LinearGradientBrush x:Key="CardTintRealtimeBrush" StartPoint="0%,0%" EndPoint="100%,100%">
+                <GradientStop Offset="0" Color="#FDEDF5"/>
+                <GradientStop Offset="0.75" Color="#FFFFFF"/>
+            </LinearGradientBrush>
+            <SolidColorBrush x:Key="GroupCoreSubtleBrush" Color="#E0F0FD"/>
+            <SolidColorBrush x:Key="GroupCoreTextBrush" Color="#0369A1"/>
+            <SolidColorBrush x:Key="GroupGatewaySubtleBrush" Color="#F2E8FE"/>
+            <SolidColorBrush x:Key="GroupGatewayTextBrush" Color="#7E22CE"/>
+            <SolidColorBrush x:Key="GroupRealtimeSubtleBrush" Color="#FCE7F3"/>
+            <SolidColorBrush x:Key="GroupRealtimeTextBrush" Color="#BE185D"/>
+        </ResourceDictionary>
+    </ResourceDictionary.ThemeDictionaries>
+
+    <!-- ===== Theme-independent: console stays dark in both themes ===== -->
+    <SolidColorBrush x:Key="ConsoleBackgroundBrush" Color="#090A0D"/>
+    <SolidColorBrush x:Key="ConsoleForegroundBrush" Color="#D7DAE6"/>
+    <SolidColorBrush x:Key="ConsoleHoverBrush" Color="#12FFFFFF"/>
+</ResourceDictionary>
