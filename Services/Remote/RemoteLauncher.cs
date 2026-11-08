@@ -118,7 +118,9 @@ public static class RemoteLauncher
             Start(new ProcessStartInfo
             {
                 FileName = "cmd.exe",
-                Arguments = $"/k \"\"{plink}\" -ssh -P {port} -pw {p.PasswordPlain} {host}\"",
+                // The password is quoted for cmd as well as for plink: an unquoted & | < > ^ ( ) in it would be read by cmd as
+                // a command separator or redirection and the login would fail (or run something else).
+                Arguments = $"/k \"\"{plink}\" -ssh -P {port} -pw {CmdQuote(p.PasswordPlain)} {host}\"",
                 UseShellExecute = true
             });
             return;
@@ -148,12 +150,13 @@ public static class RemoteLauncher
         {
             var path = TerminalTools.FindOnPath(exe);
             if (path is null) continue;
-            Start(new ProcessStartInfo
-            {
-                FileName = path,
-                Arguments = TerminalTools.JoinArgs(tokens),
-                UseShellExecute = true
-            });
+
+            // ArgumentList, not a joined string: the arguments reach the program exactly as they are, so a password
+            // with a quote or a backslash needs no escaping (a string is split again by .NET with Windows rules).
+            var startInfo = new ProcessStartInfo { FileName = path, UseShellExecute = false };
+            foreach (var token in tokens)
+                startInfo.ArgumentList.Add(token);
+            Start(startInfo);
             return;
         }
 
@@ -166,17 +169,17 @@ public static class RemoteLauncher
         // OpenSSH needs a TTY for password prompts, so the session runs in the
         // user's terminal emulator. Token list starts with the program to open.
         var tokens = SshTokens(p);
-        var argsLine = TerminalTools.JoinArgs(tokens);
 
         var (exe, prefix) = TerminalTools.FindTerminalEmulator();
         if (exe is not null)
         {
-            Start(new ProcessStartInfo
-            {
-                FileName = exe,
-                Arguments = string.IsNullOrEmpty(prefix) ? argsLine : $"{prefix} {argsLine}",
-                UseShellExecute = true
-            });
+            // ArgumentList for the same reason as above: no quoting to get wrong for a password or a key path.
+            var startInfo = new ProcessStartInfo { FileName = exe, UseShellExecute = false };
+            foreach (var token in prefix.Split(' ', StringSplitOptions.RemoveEmptyEntries))
+                startInfo.ArgumentList.Add(token);
+            foreach (var token in tokens)
+                startInfo.ArgumentList.Add(token);
+            Start(startInfo);
             return;
         }
 
@@ -205,6 +208,15 @@ public static class RemoteLauncher
         if (!string.IsNullOrWhiteSpace(p.PemPath)) tokens.AddRange(["-i", p.PemPath]);
         tokens.Add(host);
         return tokens;
+    }
+
+    /// <summary>A command-line argument for cmd.exe and the program it starts: in double quotes (cmd then leaves & | < > ^ ( ) alone),
+    /// an inner quote doubled, and backslashes before the closing quote doubled so they cannot escape it.</summary>
+    internal static string CmdQuote(string value)
+    {
+        string escaped = value.Replace("\"", "\"\"");
+        int trailing = escaped.Length - escaped.TrimEnd('\\').Length;
+        return "\"" + escaped + new string('\\', trailing) + "\"";
     }
 
     private static string? FindPlink()

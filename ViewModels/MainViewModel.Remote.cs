@@ -241,7 +241,9 @@ public partial class MainViewModel
         var editor = EditingRemoteProfile;
         if (editor == null) return;
 
-        var file = await _dialog.OpenFileAsync("Select the remote application", "Applications", "*.exe", editor.RdpClientPath ?? "");
+        // A Linux executable has no extension, so "*.exe" would hide every program there.
+        var patterns = OperatingSystem.IsWindows() ? "*.exe" : "*";
+        var file = await _dialog.OpenFileAsync("Select the remote application", "Applications", patterns, editor.RdpClientPath ?? "");
         if (!string.IsNullOrEmpty(file))
             editor.RdpClientPath = file;
     }

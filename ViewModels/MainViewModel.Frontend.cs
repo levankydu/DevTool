@@ -25,30 +25,35 @@ public partial class MainViewModel
         if (string.IsNullOrEmpty(project.ProjectPath) || !Directory.Exists(project.ProjectPath)) return;
         try
         {
-            var watcher = new FileSystemWatcher(project.ProjectPath)
+            // Watch the sources, not the whole app folder: a recursive watcher on it would also cover node_modules (tens of
+            // thousands of folders). On Linux every watched folder takes one inotify watch from the per-user limit
+            // (fs.inotify.max_user_watches), which would starve the editor and the dev servers, and on every platform an
+            // npm install would flood it with events.
+            string src = Path.Combine(project.ProjectPath, "src");
+            bool watchSources = Directory.Exists(src);
+
+            var watcher = new FileSystemWatcher(watchSources ? src : project.ProjectPath)
             {
                 NotifyFilter = NotifyFilters.LastWrite | NotifyFilters.FileName | NotifyFilters.DirectoryName,
-                IncludeSubdirectories = true,
+                IncludeSubdirectories = watchSources,
                 EnableRaisingEvents = true
             };
             foreach (var ext in new[] { "*.ts", "*.tsx", "*.js", "*.jsx", "*.vue", "*.css", "*.scss", "*.sass", "*.less", "*.html" })
                 watcher.Filters.Add(ext);
 
-            System.Timers.Timer? debounce = null;
+            // One timer per project, restarted on every change: a burst of saves marks the project once, after it settles.
+            var debounce = new System.Timers.Timer(2000) { AutoReset = false };
+            debounce.Elapsed += (_, _) =>
+                Dispatcher.UIThread.Post(() =>
+                {
+                    if (!project.IsBuilding && project.BuildStatus != "Building")
+                        project.BuildStatus = "Not Built";
+                });
+            watcher.Disposed += (_, _) => debounce.Dispose();
+
             void OnChanged(object _, FileSystemEventArgs e)
             {
-                if (e.FullPath.Contains("node_modules") || e.FullPath.Contains("dist") || e.FullPath.Contains("build")) return;
-                debounce?.Stop();
-                debounce = new System.Timers.Timer(2000);
-                debounce.Elapsed += (_, _) =>
-                {
-                    debounce.Stop();
-                    Dispatcher.UIThread.Post(() =>
-                    {
-                        if (!project.IsBuilding && project.BuildStatus != "Building")
-                            project.BuildStatus = "Not Built";
-                    });
-                };
+                debounce.Stop();
                 debounce.Start();
             }
 

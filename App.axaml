@@ -8,7 +8,6 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceInclude Source="/Styles/Colors.axaml"/>
-                <ResourceInclude Source="/Styles/Icons.axaml"/>
                 <ResourceInclude Source="/Styles/SharedResources.axaml"/>
             </ResourceDictionary.MergedDictionaries>
         </ResourceDictionary>
@@ -23,6 +22,7 @@
         <StyleInclude Source="/Styles/Inputs.axaml"/>
         <StyleInclude Source="/Styles/Navigation.axaml"/>
         <StyleInclude Source="/Styles/Surfaces.axaml"/>
+        <StyleInclude Source="/Styles/Icons.axaml"/>
         <StyleInclude Source="/Styles/Dialogs.axaml"/>
         <StyleInclude Source="/Styles/Feedback.axaml"/>
         <StyleInclude Source="/Styles/DataGrid.axaml"/>

@@ -16,6 +16,10 @@ public partial class RemotePage : UserControl
     }
 
 
+    // The card sits in its list slot with Margin="0,4,12,8" (room above it for the hover lift), so a slot starts 4 px above the
+    // card: the drop bar begins 4 px below the card's top edge, i.e. 8 px below the slot's.
+    private const double CardTopInset = 8;
+
     private Border? _remoteDragCard;
     private RemoteProfile? _remoteDragProfile;
     private Control? _remoteDragHost;
@@ -179,7 +183,7 @@ public partial class RemotePage : UserControl
         {
             bounds = others[index].Bounds;
             left = bounds.X - 7;
-            top = panelOrigin.Value.Y + bounds.Y + 4;
+            top = panelOrigin.Value.Y + bounds.Y + CardTopInset;
         }
         else
         {
@@ -188,12 +192,12 @@ public partial class RemotePage : UserControl
             if (after + 3 <= panel.Bounds.Width)
             {
                 left = after;
-                top = panelOrigin.Value.Y + bounds.Y + 4;
+                top = panelOrigin.Value.Y + bounds.Y + CardTopInset;
             }
             else
             {
                 left = 4;
-                top = panelOrigin.Value.Y + bounds.Bottom + 9;
+                top = panelOrigin.Value.Y + bounds.Bottom + CardTopInset + 5;
             }
         }
 

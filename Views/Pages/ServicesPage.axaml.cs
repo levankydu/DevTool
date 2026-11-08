@@ -2,7 +2,7 @@ using Avalonia.Controls;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using PathwayDevTool.Models;
-using ShapePath = Avalonia.Controls.Shapes.Path;
+using FluentIcons.Avalonia;
 
 namespace PathwayDevTool.Views.Pages;
 
@@ -28,8 +28,8 @@ public partial class ServicesPage : UserControl
 
         // The glyphs are found by class: a template cannot hold two elements with the same x:Name.
         if (button.Content is not Panel panel) return;
-        var copyGlyph = panel.Children.OfType<ShapePath>().FirstOrDefault(p => p.Classes.Contains("copy-glyph"));
-        var checkGlyph = panel.Children.OfType<ShapePath>().FirstOrDefault(p => p.Classes.Contains("check-glyph"));
+        var copyGlyph = panel.Children.OfType<FluentIcon>().FirstOrDefault(p => p.Classes.Contains("copy-glyph"));
+        var checkGlyph = panel.Children.OfType<FluentIcon>().FirstOrDefault(p => p.Classes.Contains("check-glyph"));
         if (copyGlyph is null || checkGlyph is null) return;
 
         copyGlyph.IsVisible = false;

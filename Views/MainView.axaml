@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:pages="clr-namespace:PathwayDevTool.Views.Pages"
              x:Class="PathwayDevTool.Views.MainView"
@@ -27,7 +27,7 @@
                     <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
                                 IsVisible="{Binding !IsSidebarCollapsed}">
                         <TextBlock Text="Pathway" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock Text="Dev Tool" FontSize="11" Classes="caption"/>
+                        <TextBlock Text="For Dev" FontSize="11" Classes="caption"/>
                     </StackPanel>
                 </Grid>
 
@@ -50,10 +50,7 @@
                                         IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
                                 <Grid Classes="nav-item" Classes.collapsed="{Binding IsSidebarCollapsed}"
                                       ColumnDefinitions="Auto,*,Auto">
-                                    <Path Data="{StaticResource IconGrid}"
-                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
-                                          StrokeThickness="1.6" Width="17" Height="17"
-                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="Grid" Classes="md" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="1" Text="Services" Margin="10,0,0,0"
                                                VerticalAlignment="Center" FontWeight="Medium"
                                                Foreground="{Binding $parent[ListBoxItem].Foreground}"
@@ -87,10 +84,7 @@
                                         IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
                                 <Grid Classes="nav-item" Classes.collapsed="{Binding IsSidebarCollapsed}"
                                       ColumnDefinitions="Auto,*,Auto">
-                                    <Path Data="{StaticResource IconLayers}"
-                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
-                                          StrokeThickness="1.6" Width="17" Height="17"
-                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="Layer" Classes="md" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="1" Text="Frontend" Margin="10,0,0,0"
                                                VerticalAlignment="Center" FontWeight="Medium"
                                                Foreground="{Binding $parent[ListBoxItem].Foreground}"
@@ -124,10 +118,7 @@
                                         IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
                                 <Grid Classes="nav-item" Classes.collapsed="{Binding IsSidebarCollapsed}"
                                       ColumnDefinitions="Auto,*,Auto">
-                                    <Path Data="{StaticResource IconServer}"
-                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
-                                          StrokeThickness="1.6" Width="17" Height="17"
-                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="DesktopSignal" Classes="md" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="1" Text="Remote" Margin="10,0,0,0"
                                                VerticalAlignment="Center" FontWeight="Medium"
                                                Foreground="{Binding $parent[ListBoxItem].Foreground}"
@@ -161,10 +152,7 @@
                                         IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
                                 <Grid Classes="nav-item" Classes.collapsed="{Binding IsSidebarCollapsed}"
                                       ColumnDefinitions="Auto,*">
-                                    <Path Data="{StaticResource IconSettings}"
-                                          Stroke="{Binding $parent[ListBoxItem].Foreground}"
-                                          StrokeThickness="1.6" Width="17" Height="17"
-                                          Stretch="Uniform" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="Settings" Classes="md" VerticalAlignment="Center"/>
                                     <TextBlock Grid.Column="1" Text="Settings" Margin="10,0,0,0"
                                                VerticalAlignment="Center" FontWeight="Medium"
                                                Foreground="{Binding $parent[ListBoxItem].Foreground}"
@@ -181,103 +169,116 @@
                 <!-- Footer: resources, then collapse / expand (styled like a nav row so the icons line up) -->
                 <StackPanel Grid.Row="2" Spacing="8">
 
-                    <!-- Resources: services + system CPU/RAM, on every page. Open: labelled rows with bars.
-                         Collapsed: icon + value per metric, the full text in a tooltip. -->
-                    <TextBlock Text="RESOURCES" Classes="section" Margin="10,0,0,0"
-                               IsVisible="{Binding !IsSidebarCollapsed}"/>
+                    <!-- Resources, on every page, as two cards: SERVICES (running count, CPU and RAM of the services) and
+                         SYSTEM (the machine's CPU and RAM). Open: a section label above each card, labelled rows with
+                         bars. Collapsed: one icon + value per metric in each card, the full text in a tooltip. -->
 
-                    <Border Classes="card inner" Padding="12" ClipToBounds="True"
-                            IsVisible="{Binding !IsSidebarCollapsed}">
-                        <StackPanel Spacing="11" ClipToBounds="True">
+                    <!-- Open: services -->
+                    <StackPanel Spacing="6" IsVisible="{Binding !IsSidebarCollapsed}">
+                        <TextBlock Text="SERVICES" Classes="section" Margin="10,0,0,0"/>
+                        <Border Classes="card inner" Padding="12,11" ClipToBounds="True">
+                            <StackPanel Spacing="10" ClipToBounds="True">
 
-                            <!-- Running services (whole solution, search ignored) -->
-                            <Grid ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                  ToolTip.Tip="{Binding RunningSummaryText}">
-                                <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}">
-                                    <Path Data="{StaticResource IconPlay}"
-                                          Fill="{DynamicResource SuccessBrush}"
-                                          Width="10" Height="10" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="Services Running" Classes="caption"
-                                           Margin="8,0,6,0" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Grid.Column="2" Text="{Binding RunningServicesCount}"
-                                           Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            </Grid>
+                                <!-- Running services (whole solution, search ignored) -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
+                                      ToolTip.Tip="{Binding RunningSummaryText}">
+                                    <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}">
+                                        <ic:FluentIcon Icon="Play"
+                                                       IconVariant="Filled"
+                                                       Classes="xs success"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="Running" Classes="caption"
+                                               Margin="8,0,6,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding RunningServicesCount}"
+                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </Grid>
 
-                            <!-- Services CPU -->
-                            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                  ToolTip.Tip="{Binding ServicesCpuDetail}">
-                                <Border Classes="resource-tile" Background="{DynamicResource AccentSubtleBrush}">
-                                    <Path Data="{StaticResource IconCpu}"
-                                          Stroke="{DynamicResource AccentBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="Services CPU" Classes="caption"
-                                           Margin="8,0,6,0" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Grid.Column="2" Text="{Binding CpuUsage, StringFormat='{}{0:F1}%'}"
-                                           Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
-                                             Minimum="0" Maximum="100" Value="{Binding CpuUsage}"/>
-                            </Grid>
+                                <!-- Services CPU -->
+                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
+                                      ToolTip.Tip="{Binding ServicesCpuDetail}">
+                                    <Border Classes="resource-tile" Background="{DynamicResource AccentSubtleBrush}">
+                                        <ic:FluentIcon Icon="DeveloperBoard"
+                                                       Classes="xs accent"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="CPU" Classes="caption"
+                                               Margin="8,0,6,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding CpuUsage, StringFormat='{}{0:F1}%'}"
+                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
+                                                 Minimum="0" Maximum="100" Value="{Binding CpuUsage}"/>
+                                </Grid>
 
-                            <!-- Services RAM -->
-                            <Grid ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                  ToolTip.Tip="{Binding ServicesRamDetail}">
-                                <Border Classes="resource-tile" Background="{DynamicResource WarningSubtleBrush}">
-                                    <Path Data="{StaticResource IconMemory}"
-                                          Stroke="{DynamicResource WarningBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="Services RAM" Classes="caption"
-                                           Margin="8,0,6,0" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Grid.Column="2" Text="{Binding RamUsageText}"
-                                           Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                            </Grid>
+                                <!-- Services RAM -->
+                                <Grid ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
+                                      ToolTip.Tip="{Binding ServicesRamDetail}">
+                                    <Border Classes="resource-tile" Background="{DynamicResource WarningSubtleBrush}">
+                                        <ic:FluentIcon Icon="Ram"
+                                                       Classes="xs warning"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="RAM" Classes="caption"
+                                               Margin="8,0,6,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding RamUsageText}"
+                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
 
-                            <!-- System CPU -->
-                            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True">
-                                <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}">
-                                    <Path Data="{StaticResource IconMonitor}"
-                                          Stroke="{DynamicResource SuccessBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="System CPU" Classes="caption"
-                                           Margin="8,0,6,0" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Grid.Column="2" Text="{Binding SystemCpuUsage, StringFormat='{}{0:F1}%'}"
-                                           Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
-                                             Minimum="0" Maximum="100" Value="{Binding SystemCpuUsage}"
-                                             Foreground="{DynamicResource SuccessBrush}"/>
-                            </Grid>
+                    <!-- Open: system. The top margin groups each label with its own card. -->
+                    <StackPanel Spacing="6" Margin="0,6,0,0" IsVisible="{Binding !IsSidebarCollapsed}">
+                        <TextBlock Text="SYSTEM" Classes="section" Margin="10,0,0,0"/>
+                        <Border Classes="card inner" Padding="12,11" ClipToBounds="True">
+                            <StackPanel Spacing="10" ClipToBounds="True">
 
-                            <!-- System RAM: share of the machine's memory in use (details in the tooltip) -->
-                            <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                  ToolTip.Tip="{Binding SystemRamDetail}">
-                                <Border Classes="resource-tile" Background="{DynamicResource ControlFillBrush}">
-                                    <Path Data="{StaticResource IconDatabase}"
-                                          Stroke="{DynamicResource TextSecondaryBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Grid.Column="1" Text="System RAM" Classes="caption"
-                                           Margin="8,0,6,0" VerticalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                                <TextBlock Grid.Column="2" Text="{Binding SystemRamUsage, StringFormat='{}{0:F1}%'}"
-                                           Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
-                                             Minimum="0" Maximum="100" Value="{Binding SystemRamUsage}"/>
-                            </Grid>
-                        </StackPanel>
-                    </Border>
+                                <!-- System CPU -->
+                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True">
+                                    <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}">
+                                        <ic:FluentIcon Icon="Desktop"
+                                                       Classes="xs success"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="CPU" Classes="caption"
+                                               Margin="8,0,6,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding SystemCpuUsage, StringFormat='{}{0:F1}%'}"
+                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
+                                                 Minimum="0" Maximum="100" Value="{Binding SystemCpuUsage}"
+                                                 Foreground="{DynamicResource SuccessBrush}"/>
+                                </Grid>
 
+                                <!-- System RAM: share of the machine's memory in use (details in the tooltip) -->
+                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
+                                      ToolTip.Tip="{Binding SystemRamDetail}">
+                                    <Border Classes="resource-tile" Background="{DynamicResource ControlFillBrush}">
+                                        <ic:FluentIcon Icon="Ram"
+                                                       Classes="xs secondary"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
+                                    </Border>
+                                    <TextBlock Grid.Column="1" Text="RAM" Classes="caption"
+                                               Margin="8,0,6,0" VerticalAlignment="Center"
+                                               TextTrimming="CharacterEllipsis"/>
+                                    <TextBlock Grid.Column="2" Text="{Binding SystemRamUsage, StringFormat='{}{0:F1}%'}"
+                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
+                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
+                                                 Minimum="0" Maximum="100" Value="{Binding SystemRamUsage}"/>
+                                </Grid>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <!-- Collapsed: services -->
                     <Border Classes="card inner" Padding="0,10" ClipToBounds="True"
                             IsVisible="{Binding IsSidebarCollapsed}">
                         <StackPanel Spacing="10" ClipToBounds="True">
@@ -287,10 +288,11 @@
                                         ToolTip.Placement="Right">
                                 <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}"
                                         HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource IconPlay}"
-                                          Fill="{DynamicResource SuccessBrush}"
-                                          Width="10" Height="10" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="Play"
+                                                   IconVariant="Filled"
+                                                   Classes="xs success"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Text="{Binding RunningServicesCount}" FontSize="10"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
@@ -302,10 +304,10 @@
                                         ToolTip.Placement="Right">
                                 <Border Classes="resource-tile" Background="{DynamicResource AccentSubtleBrush}"
                                         HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource IconCpu}"
-                                          Stroke="{DynamicResource AccentBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="DeveloperBoard"
+                                                   Classes="xs accent"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Text="{Binding CpuUsage, StringFormat='{}{0:F0}%'}" FontSize="10"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
@@ -317,25 +319,32 @@
                                         ToolTip.Placement="Right">
                                 <Border Classes="resource-tile" Background="{DynamicResource WarningSubtleBrush}"
                                         HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource IconMemory}"
-                                          Stroke="{DynamicResource WarningBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="Ram"
+                                                   Classes="xs warning"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Text="{Binding RamUsageText}" FontSize="10"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
                                            TextTrimming="CharacterEllipsis"/>
                             </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Collapsed: system -->
+                    <Border Classes="card inner" Padding="0,10" ClipToBounds="True"
+                            IsVisible="{Binding IsSidebarCollapsed}">
+                        <StackPanel Spacing="10" ClipToBounds="True">
 
                             <StackPanel Spacing="3" Background="Transparent"
                                         ToolTip.Tip="{Binding SystemCpuUsage, StringFormat='System CPU {0:F1}%'}"
                                         ToolTip.Placement="Right">
                                 <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}"
                                         HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource IconMonitor}"
-                                          Stroke="{DynamicResource SuccessBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="Desktop"
+                                                   Classes="xs success"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Text="{Binding SystemCpuUsage, StringFormat='{}{0:F0}%'}" FontSize="10"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
@@ -347,10 +356,10 @@
                                         ToolTip.Placement="Right">
                                 <Border Classes="resource-tile" Background="{DynamicResource ControlFillBrush}"
                                         HorizontalAlignment="Center">
-                                    <Path Data="{StaticResource IconDatabase}"
-                                          Stroke="{DynamicResource TextSecondaryBrush}"
-                                          StrokeThickness="1.6" Width="13" Height="13" Stretch="Uniform"
-                                          HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="Ram"
+                                                   Classes="xs secondary"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"/>
                                 </Border>
                                 <TextBlock Text="{Binding SystemRamUsage, StringFormat='{}{0:F0}%'}" FontSize="10"
                                            FontWeight="SemiBold" HorizontalAlignment="Center"
@@ -367,10 +376,10 @@
                             ToolTip.Tip="{Binding SidebarToggleTooltip}" ToolTip.Placement="Right">
                         <Grid Classes="nav-item" Classes.collapsed="{Binding IsSidebarCollapsed}"
                               ColumnDefinitions="Auto,*">
-                            <Path Data="{StaticResource IconSidebar}"
-                                  Stroke="{Binding $parent[Button].Foreground}"
-                                  StrokeThickness="1.6" Width="17" Height="17"
-                                  StrokeJoin="Round" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <ic:FluentIcon Icon="PanelLeftContract" Classes="md"
+                                           IsVisible="{Binding !IsSidebarCollapsed}"/>
+                            <ic:FluentIcon Icon="PanelLeftExpand" Classes="md"
+                                           IsVisible="{Binding IsSidebarCollapsed}"/>
                             <TextBlock Grid.Column="1" Text="Collapse" Margin="10,0,0,0"
                                        VerticalAlignment="Center" FontWeight="Medium"
                                        Foreground="{Binding $parent[Button].Foreground}"
@@ -405,19 +414,17 @@
                         <TextBox x:Name="SearchBox" Classes="search"
                                  Text="{Binding SearchText, Mode=TwoWay}"
                                  PlaceholderText="Search services"/>
-                        <Path Data="{StaticResource IconSearch}"
-                              Stroke="{DynamicResource TextTertiaryBrush}"
-                              StrokeThickness="1.5" Width="15" Height="15"
-                              Stretch="Uniform" HorizontalAlignment="Left" VerticalAlignment="Center"
-                              Margin="11,0,0,0" IsHitTestVisible="False"/>
+                        <ic:FluentIcon Icon="Search"
+                                       Classes="sm muted"
+                                       HorizontalAlignment="Left"
+                                       VerticalAlignment="Center"
+                                       Margin="11,0,0,0"
+                                       IsHitTestVisible="False"/>
                         <Button Classes="search-clear"
                                 Command="{Binding ClearSearchCommand}"
                                 IsVisible="{Binding HasSearchText}"
                                 ToolTip.Tip="Clear search">
-                            <Path Data="{StaticResource IconClose}"
-                                  Stroke="{DynamicResource TextTertiaryBrush}"
-                                  StrokeThickness="1.5" Width="10" Height="10"
-                                  Stretch="Uniform"/>
+                            <ic:FluentIcon Icon="Dismiss" Classes="xs muted"/>
                         </Button>
                     </Grid>
 
@@ -427,9 +434,7 @@
                             Command="{Binding RunCollectionCommand}"
                             ToolTip.Tip="Start every service in the collection">
                         <StackPanel Orientation="Horizontal" Spacing="7">
-                            <Path Data="{StaticResource IconPlay}"
-                                  Fill="{Binding $parent[Button].Foreground}"
-                                  Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
                             <TextBlock Text="Run collection"
                                        Foreground="{Binding $parent[Button].Foreground}"
                                        VerticalAlignment="Center"/>
@@ -441,9 +446,7 @@
                             Command="{Binding StopAllCommand}"
                             ToolTip.Tip="Stop every running or starting service">
                         <StackPanel Orientation="Horizontal" Spacing="7">
-                            <Path Data="{StaticResource IconStop}"
-                                  Fill="{Binding $parent[Button].Foreground}"
-                                  Width="11" Height="11" Stretch="Uniform" VerticalAlignment="Center"/>
+                            <ic:FluentIcon Icon="Stop" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
                             <TextBlock Text="Stop all"
                                        Foreground="{Binding $parent[Button].Foreground}"
                                        VerticalAlignment="Center"/>
@@ -456,10 +459,7 @@
                             Command="{Binding NewRemoteProfileCommand}"
                             ToolTip.Tip="Create a new remote-access profile">
                         <StackPanel Orientation="Horizontal" Spacing="7">
-                            <Path Data="{StaticResource IconPlus}"
-                                  Stroke="{Binding $parent[Button].Foreground}"
-                                  StrokeThickness="1.8" Width="11" Height="11"
-                                  Stretch="Uniform" VerticalAlignment="Center"/>
+                            <ic:FluentIcon Icon="Add" Classes="xs" VerticalAlignment="Center"/>
                             <TextBlock Text="New profile"
                                        Foreground="{Binding $parent[Button].Foreground}"
                                        VerticalAlignment="Center"/>

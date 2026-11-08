@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="PathwayDevTool.Views.Pages.SettingsPage"
              x:CompileBindings="False"
@@ -15,11 +15,10 @@
                         <Border Width="32" Height="32" CornerRadius="8"
                                 Background="{DynamicResource AccentSubtleBrush}"
                                 VerticalAlignment="Center">
-                            <Path Data="{StaticResource IconFolder}"
-                                  Stroke="{DynamicResource AccentBrush}"
-                                  StrokeThickness="1.5" Width="16" Height="16"
-                                  Stretch="Uniform" HorizontalAlignment="Center"
-                                  VerticalAlignment="Center"/>
+                            <ic:FluentIcon Icon="Folder"
+                                           Classes="sm accent"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="10,0,0,0"
                                     VerticalAlignment="Center" Spacing="1">
@@ -68,10 +67,7 @@
                                 Margin="16,0,0,0" VerticalAlignment="Center"
                                 Command="{Binding OpenAppDataFolderCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
-                                <Path Data="{StaticResource IconFolder}"
-                                      Stroke="{Binding $parent[Button].Foreground}"
-                                      StrokeThickness="1.5" Width="13" Height="13"
-                                      Stretch="Uniform" VerticalAlignment="Center"/>
+                                <ic:FluentIcon Icon="Folder" Classes="xs" VerticalAlignment="Center"/>
                                 <TextBlock Text="Open folder"
                                            Foreground="{Binding $parent[Button].Foreground}"
                                            VerticalAlignment="Center"/>
@@ -88,12 +84,18 @@
                         <Border Width="32" Height="32" CornerRadius="8"
                                 Background="{DynamicResource AccentSubtleBrush}"
                                 VerticalAlignment="Center">
-                            <Path Data="{StaticResource IconMoon}"
-                                  Stroke="{DynamicResource AccentBrush}"
-                                  StrokeThickness="1.5" Width="16" Height="16"
-                                  StrokeLineCap="Round" StrokeJoin="Round"
-                                  Stretch="Uniform" HorizontalAlignment="Center"
-                                  VerticalAlignment="Center"/>
+                            <Panel>
+                                <ic:FluentIcon Icon="WeatherMoon"
+                                               Classes="sm accent"
+                                               IsVisible="{Binding IsDarkMode}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                                <ic:FluentIcon Icon="WeatherSunny"
+                                               Classes="sm accent"
+                                               IsVisible="{Binding !IsDarkMode}"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                            </Panel>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="10,0,0,0"
                                     VerticalAlignment="Center" Spacing="1">
@@ -123,12 +125,10 @@
                         <Border Width="32" Height="32" CornerRadius="8"
                                 Background="{DynamicResource AccentSubtleBrush}"
                                 VerticalAlignment="Center">
-                            <Path Data="{StaticResource IconKeyboard}"
-                                  Stroke="{DynamicResource AccentBrush}"
-                                  StrokeThickness="1.5" Width="16" Height="16"
-                                  StrokeLineCap="Round" StrokeJoin="Round"
-                                  Stretch="Uniform" HorizontalAlignment="Center"
-                                  VerticalAlignment="Center"/>
+                            <ic:FluentIcon Icon="Keyboard"
+                                           Classes="sm accent"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="10,0,0,0"
                                     VerticalAlignment="Center" Spacing="1">
@@ -176,12 +176,10 @@
                         <Border Width="32" Height="32" CornerRadius="8"
                             Background="{DynamicResource AccentSubtleBrush}"
                             VerticalAlignment="Center">
-                            <Path Data="{StaticResource IconCode}"
-                                Stroke="{DynamicResource AccentBrush}"
-                                StrokeThickness="1.5" Width="16" Height="16"
-                                StrokeLineCap="Round" StrokeJoin="Round"
-                                Stretch="Uniform" HorizontalAlignment="Center"
-                                VerticalAlignment="Center"/>
+                            <ic:FluentIcon Icon="Code"
+                                           Classes="sm accent"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
                         </Border>
                         <StackPanel Grid.Column="1" Margin="10,0,0,0"
                             VerticalAlignment="Center" Spacing="1">
@@ -208,7 +206,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Spacing="3">
                             <TextBlock Text="Expose Process ID" FontSize="13"/>
-                            <TextBlock Text="Run services via build → exe/dll so ProcessId points at a real debuggable process. Off runs dotnet run directly (faster, but ProcessId is the dotnet host)."
+                            <TextBlock Text="Show the real process ID of each running service on its card, so a debugger can attach to it. When off, the PID shows – instead. Applies to services started after changing it."
                                 Classes="caption"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding ExposeProcessId}"
@@ -234,10 +232,20 @@
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                                 VerticalAlignment="Center">
-                        <Button Classes="secondary action" Content="About"
-                                Command="{Binding AboutCommand}"/>
-                        <Button Classes="danger-subtle action" Content="Exit"
-                                Command="{Binding ExitCommand}"/>
+                        <Button Classes="secondary action" 
+                                Command="{Binding AboutCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:FluentIcon Icon="Info" Classes="xs"/>
+                                <TextBlock Text="About" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="danger-subtle action" 
+                                Command="{Binding ExitCommand}">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:FluentIcon Icon="SignOut" Classes="xs"/>
+                                <TextBlock Text="Exit" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Grid>
             </Border>

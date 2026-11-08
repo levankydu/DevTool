@@ -65,7 +65,7 @@ public class AvaloniaDialogService : IDialogService
     public async Task<bool> ConfirmAsync(string message, string title)
     {
         var owner = GetMainWindow();
-        var dialog = BuildDialog(title, message, MessageIcon.Info, confirm: true);
+        var dialog = BuildDialog(title, message, MessageIcon.Question, confirm: true);
         bool confirmed = false;
         dialog.Tag = (Action<bool>)(r => confirmed = r);
         if (owner != null)
@@ -78,12 +78,22 @@ public class AvaloniaDialogService : IDialogService
     private static Window BuildDialog(string title, string message, MessageIcon icon, bool confirm)
     {
         // Colors come from the "dialog-icon" / "dialog" styles in App.axaml so the dialog follows the active theme.
-        var (glyph, severityClass) = icon switch
+        var (symbol, severityClass) = icon switch
         {
-            MessageIcon.Warning => ("!", "warning"),
-            MessageIcon.Error => ("\u2715", "error"),
-            _ => ("i", "info")
+            MessageIcon.Warning => (FluentIcons.Common.Icon.Warning, "warning"),
+            MessageIcon.Error => (FluentIcons.Common.Icon.ErrorCircle, "error"),
+            MessageIcon.Question => (FluentIcons.Common.Icon.QuestionCircle, "question"),
+            MessageIcon.Success => (FluentIcons.Common.Icon.CheckmarkCircle, "success"),
+            _ => (FluentIcons.Common.Icon.Info, "info")
         };
+
+        var glyph = new FluentIcons.Avalonia.FluentIcon
+        {
+            Icon = symbol,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center
+        };
+        glyph.Classes.Add("md");
 
         var iconBorder = new Border
         {
@@ -91,14 +101,7 @@ public class AvaloniaDialogService : IDialogService
             Height = 36,
             CornerRadius = new CornerRadius(9),
             VerticalAlignment = VerticalAlignment.Top,
-            Child = new TextBlock
-            {
-                Text = glyph,
-                FontSize = 17,
-                FontWeight = FontWeight.SemiBold,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Center
-            }
+            Child = glyph
         };
         iconBorder.Classes.Add("dialog-icon");
         iconBorder.Classes.Add(severityClass);

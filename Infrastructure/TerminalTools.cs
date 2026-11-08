@@ -43,12 +43,4 @@ internal static class TerminalTools
         }
         return (null, "");
     }
-
-    /// <summary>Joins tokens into a command line, quoting anything with spaces or quotes.</summary>
-    public static string JoinArgs(IEnumerable<string> tokens) => string.Join(" ", tokens.Select(QuoteToken));
-
-    private static string QuoteToken(string token)
-        => token.Contains(' ') || token.Contains('"') || token.Contains('\\')
-            ? "\"" + token.Replace("\\", "\\\\").Replace("\"", "\\\"") + "\""
-            : token;
 }

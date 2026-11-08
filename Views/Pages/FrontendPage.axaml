@@ -1,13 +1,13 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="PathwayDevTool.Views.Pages.FrontendPage"
              x:CompileBindings="False"
              x:Name="Root">
 
-    <!-- React frontend builds. Shown by MainView while IsFrontendPage is true. -->
+    <!-- Frontend builds (React, and the Vue app of WebConfig). Shown by MainView while IsFrontendPage is true. -->
     <Grid>
         <ScrollViewer IsVisible="{Binding HasFrontendProjects}">
-            <ItemsControl ItemsSource="{Binding FrontendProjects}" Margin="0,0,0,8">
+            <ItemsControl ItemsSource="{Binding FrontendProjects}" Margin="0,0,0,12">
                 <ItemsControl.ItemsPanel>
                     <ItemsPanelTemplate>
                         <WrapPanel Orientation="Horizontal"/>
@@ -15,18 +15,17 @@
                 </ItemsControl.ItemsPanel>
                 <ItemsControl.ItemTemplate>
                     <DataTemplate>
-                        <Border Classes="card inner tinted hover-lift" Width="320" Margin="0,0,12,12" Padding="14">
+                        <Border Classes="card inner tinted hover-lift" Width="320" Margin="0,4,12,8" Padding="14">
                             <Grid RowDefinitions="Auto,Auto,Auto,Auto">
 
                                 <Grid ColumnDefinitions="Auto,*,Auto">
                                     <Border Width="30" Height="30" CornerRadius="8"
                                             Background="{DynamicResource AccentSubtleBrush}"
                                             VerticalAlignment="Center">
-                                        <Path Data="{StaticResource IconLayers}"
-                                              Stroke="{DynamicResource AccentBrush}"
-                                              StrokeThickness="1.5" Width="15" Height="15"
-                                              Stretch="Uniform" HorizontalAlignment="Center"
-                                              VerticalAlignment="Center"/>
+                                        <ic:FluentIcon Icon="Layer"
+                                                       Classes="sm accent"
+                                                       HorizontalAlignment="Center"
+                                                       VerticalAlignment="Center"/>
                                     </Border>
                                     <StackPanel Grid.Column="1" Margin="9,0,8,0"
                                                 VerticalAlignment="Center" Spacing="1">
@@ -42,7 +41,17 @@
                                             Classes.failed="{Binding HasFailed}"
                                             Classes.building="{Binding IsBuilding}"
                                             Classes.cancelled="{Binding IsCancelled}">
-                                        <TextBlock Text="{Binding BuildStatus}"/>
+                                        <StackPanel Orientation="Horizontal" Spacing="5">
+                                            <ic:FluentIcon Icon="CheckmarkCircle" Classes="xs"
+                                                           IsVisible="{Binding IsSuccess}"/>
+                                            <ic:FluentIcon Icon="ErrorCircle" Classes="xs"
+                                                           IsVisible="{Binding HasFailed}"/>
+                                            <ic:FluentIcon Icon="ArrowSync" Classes="xs"
+                                                           IsVisible="{Binding IsBuilding}"/>
+                                            <ic:FluentIcon Icon="DismissCircle" Classes="xs"
+                                                           IsVisible="{Binding IsCancelled}"/>
+                                            <TextBlock Text="{Binding BuildStatus}" VerticalAlignment="Center"/>
+                                        </StackPanel>
                                     </Border>
                                 </Grid>
 
@@ -74,10 +83,7 @@
                                             CommandParameter="{Binding}"
                                             IsVisible="{Binding IsBuilding, Converter={StaticResource InverseBoolConverter}}">
                                         <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <Path Data="{StaticResource IconBox}"
-                                                  Stroke="{Binding $parent[Button].Foreground}"
-                                                  StrokeThickness="1.5" Width="13" Height="13"
-                                                  Stretch="Uniform" VerticalAlignment="Center"/>
+                                            <ic:FluentIcon Icon="Box" Classes="xs" VerticalAlignment="Center"/>
                                             <TextBlock Text="Build"
                                                        Foreground="{Binding $parent[Button].Foreground}"
                                                        VerticalAlignment="Center"/>
@@ -88,10 +94,7 @@
                                             Command="{Binding DataContext.OpenFrontendLogCommand, ElementName=Root}"
                                             CommandParameter="{Binding}">
                                         <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <Path Data="{StaticResource IconTerminal}"
-                                                  Stroke="{Binding $parent[Button].Foreground}"
-                                                  StrokeThickness="1.5" Width="13" Height="13"
-                                                  Stretch="Uniform" VerticalAlignment="Center"/>
+                                            <ic:FluentIcon Icon="WindowConsole" Classes="xs" VerticalAlignment="Center"/>
                                             <TextBlock Text="Console"
                                                        Foreground="{Binding $parent[Button].Foreground}"
                                                        VerticalAlignment="Center"/>
@@ -103,10 +106,10 @@
                                             CommandParameter="{Binding}"
                                             IsVisible="{Binding IsBuilding}">
                                         <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <Path Data="{StaticResource IconStop}"
-                                                  Fill="{Binding $parent[Button].Foreground}"
-                                                  Width="10" Height="10" Stretch="Uniform"
-                                                  VerticalAlignment="Center"/>
+                                            <ic:FluentIcon Icon="Stop"
+                                                           IconVariant="Filled"
+                                                           Classes="xs"
+                                                           VerticalAlignment="Center"/>
                                             <TextBlock Text="Stop"
                                                        Foreground="{Binding $parent[Button].Foreground}"
                                                        VerticalAlignment="Center"/>
@@ -126,15 +129,12 @@
             <Border Width="52" Height="52" CornerRadius="14"
                     Background="{DynamicResource ControlFillBrush}"
                     HorizontalAlignment="Center">
-                <Path Data="{StaticResource IconLayers}"
-                      Stroke="{DynamicResource TextTertiaryBrush}"
-                      StrokeThickness="1.6" Width="22" Height="22"
-                      Stretch="Uniform" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                <ic:FluentIcon Icon="Layer" Classes="lg muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
             </Border>
             <TextBlock Text="No frontend projects detected" FontSize="15"
                        FontWeight="SemiBold" HorizontalAlignment="Center"/>
             <TextBlock Classes="caption" TextAlignment="Center" TextWrapping="Wrap"
-                       Text="Expected at src/Web/Staff, src/Web/Inmate and src/Web/External/Web.External — each with NewApp/package.json and a build script."/>
+                       Text="Expected at src/Web/Staff, src/Web/Inmate and src/Web/External/Web.External (each with NewApp/package.json) and src/WebConfig/WebConfig (App/package.json), all with a build script."/>
         </StackPanel>
     </Grid>
 </UserControl>

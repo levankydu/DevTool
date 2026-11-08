@@ -68,6 +68,10 @@ public partial class MainViewModel
                 UseShellExecute = true
             });
         }
-        catch (Exception ex) { Debug.WriteLine($"[OpenAppDataFolder] {ex.Message}"); }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[OpenAppDataFolder] {ex.Message}");
+            _ = _dialog.ShowMessageAsync($"Could not open the folder:\n{_settings.AppDataPath}\n\n{ex.Message}", "Open folder", MessageIcon.Warning);
+        }
     }
 }

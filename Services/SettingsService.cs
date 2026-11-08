@@ -17,6 +17,21 @@ public class SettingsService
     {
         _appDataPath = AppDataDirectory;
         Directory.CreateDirectory(_appDataPath);
+
+        // On Linux the folder is created world-readable (0755) and holds the remote profiles (passwords are only base64
+        // there, see SecretProtector) and the service logs: keep it to the current user. Windows folders inherit the
+        // user profile's access rights already.
+        if (!OperatingSystem.IsWindows())
+        {
+            try
+            {
+                File.SetUnixFileMode(_appDataPath, UnixFileMode.UserRead | UnixFileMode.UserWrite | UnixFileMode.UserExecute);
+            }
+            catch
+            {
+                // A folder we do not own (or a file system without modes): nothing more can be done.
+            }
+        }
     }
 
     public string? LoadLastPath()

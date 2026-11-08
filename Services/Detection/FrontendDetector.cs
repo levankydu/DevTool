@@ -16,12 +16,14 @@ public class FrontendDetector
             return projects;
         }
 
-        // Define specific FE project paths (Web Staff, Web Inmate, Web External)
+        // Define specific FE project paths: Web Staff / Inmate / External keep their app in NewApp, WebConfig (a Vue app
+        // that builds into its own wwwroot/dist, which the backend only serves) keeps it in App.
         var fePaths = new[]
         {
-            new { Path = Path.Combine(rootPath, "src", "Web", "Staff"), Name = "Web Staff" },
-            new { Path = Path.Combine(rootPath, "src", "Web", "Inmate"), Name = "Web Inmate" },
-            new { Path = Path.Combine(rootPath, "src", "Web", "External", "Web.External"), Name = "Web External" }
+            new { Path = Path.Combine(rootPath, "src", "Web", "Staff"), App = "NewApp", Name = "Web Staff" },
+            new { Path = Path.Combine(rootPath, "src", "Web", "Inmate"), App = "NewApp", Name = "Web Inmate" },
+            new { Path = Path.Combine(rootPath, "src", "Web", "External", "Web.External"), App = "NewApp", Name = "Web External" },
+            new { Path = Path.Combine(rootPath, "src", "WebConfig", "WebConfig"), App = "App", Name = "WebConfig" }
         };
 
         System.Diagnostics.Debug.WriteLine($"[FrontendDetector] Starting detection in: {rootPath}");
@@ -48,11 +50,11 @@ public class FrontendDetector
 
                 System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ✓ Found {feProject.Name} folder");
 
-                // Look for NewApp folder inside
-                var newAppPath = Path.Combine(feProject.Path, "NewApp");
+                // Look for the app folder (NewApp, or App for WebConfig) inside
+                var newAppPath = Path.Combine(feProject.Path, feProject.App);
                 if (!Directory.Exists(newAppPath))
                 {
-                    System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ❌ NewApp folder not found in: {feProject.Path}");
+                    System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ❌ {feProject.App} folder not found in: {feProject.Path}");
                     
                     // List subfolders to help debug
                     var subfolders = Directory.GetDirectories(feProject.Path);
@@ -60,7 +62,7 @@ public class FrontendDetector
                     continue;
                 }
 
-                System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ✓ Found NewApp folder: {newAppPath}");
+                System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ✓ Found {feProject.App} folder: {newAppPath}");
 
                 var packageJsonPath = Path.Combine(newAppPath, "package.json");
                 if (!File.Exists(packageJsonPath))
@@ -108,7 +110,7 @@ public class FrontendDetector
                 projects.Add(new FrontendProject
                 {
                     Name = feProject.Name,
-                    ProjectPath = newAppPath, // Use NewApp path for build commands
+                    ProjectPath = newAppPath, // the app folder is where the build commands run
                     BuildStatus = "Ready"
                 });
 

@@ -16,7 +16,8 @@ public class MicroserviceDetector : IProjectDetector
         [
             Create(ProjectType.Microservice, Path.Combine(src, "Services")),
             Create(ProjectType.Gateway,      Path.Combine(src, "ApiGateways")),
-            Create(ProjectType.Web,          Path.Combine(src, "Web"))
+            Create(ProjectType.Web,          Path.Combine(src, "Web")),
+            Create(ProjectType.WebConfig,    Path.Combine(src, "WebConfig"))
         ];
     }
 

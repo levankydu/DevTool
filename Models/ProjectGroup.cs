@@ -1,4 +1,4 @@
-﻿namespace PathwayDevTool.Models
+namespace PathwayDevTool.Models
 {
     public class ProjectGroup
     {
@@ -9,6 +9,7 @@
     {
         Microservice,
         Gateway,
-        Web
+        Web,
+        WebConfig
     }
 }

@@ -49,7 +49,7 @@
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
     </Style>
     <Style Selector="TextBlock.mono">
-        <Setter Property="FontFamily" Value="Cascadia Code, Consolas, Courier New"/>
+        <Setter Property="FontFamily" Value="Cascadia Code, Consolas, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"/>
         <Setter Property="FontSize" Value="12"/>
     </Style>
 </Styles>

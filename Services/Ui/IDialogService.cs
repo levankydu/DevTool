@@ -1,6 +1,6 @@
 namespace PathwayDevTool.Services.Ui;
 
-public enum MessageIcon { Info, Warning, Error }
+public enum MessageIcon { Info, Warning, Error, Question, Success }
 
 public interface IDialogService
 {

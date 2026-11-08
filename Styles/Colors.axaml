@@ -29,6 +29,10 @@
             <SolidColorBrush x:Key="ControlFillBrush" Color="#1F2129"/>
             <SolidColorBrush x:Key="ControlFillHoverBrush" Color="#272A34"/>
             <SolidColorBrush x:Key="ControlFillPressedBrush" Color="#1A1C23"/>
+            <!-- ControlFill at alpha 0: the resting fill of buttons that look bare until hovered. NOT "Transparent"
+                 (#00FFFFFF): a BrushTransition interpolates every channel, so Transparent → ControlFill passes through
+                 a light gray and the button flashes on hover. -->
+            <SolidColorBrush x:Key="ControlFillClearBrush" Color="#001F2129"/>
             <SolidColorBrush x:Key="StrokeSubtleBrush" Color="#262833"/>
             <SolidColorBrush x:Key="StrokeStrongBrush" Color="#383B4A"/>
 
@@ -67,23 +71,39 @@
             <SolidColorBrush x:Key="WarningStrokeBrush" Color="#56411C"/>
             <SolidColorBrush x:Key="WarningStrokeHoverBrush" Color="#6B5224"/>
 
+            <!-- List-card shadows (Border.card.inner.hover-lift): the long shadow is the color of the card's own border in that
+                 state (default gray / collection accent / running green / starting amber, rest and hover), so the card glows in
+                 its border color. BoxShadow cannot take a brush, so the colors live here, per theme: when a border brush
+                 changes, change its shadow with it (Surfaces.axaml sets both in the same style). Dark: a black shadow on
+                 a near-black page is invisible (tried), hence the colored glow; green / amber use a lower alpha so they do not
+                 neon. Each shadow is three layers (an inset top highlight, a tight contact shadow, the long glow) and every
+                 rest / hover pair keeps that count: the hover transition interpolates layer by layer. -->
+            <BoxShadows x:Key="CardShadow">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #99383B4A</BoxShadows>
+            <BoxShadows x:Key="CardShadowHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #383B4A</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccent">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #3E3D86</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccentHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #4C4BA0</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccess">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #663FCF8E</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccessHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #807EE2B0</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarning">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #66F0B43C</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarningHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #80F7CE72</BoxShadows>
+
             <!-- Card colors. Every list card gets a soft wash of a hue from its top-left corner into the card color;
                  service cards take their group's hue (Service = the accent, Core = sky, Gateway = purple, Realtime =
                  pink). These hues stay clear of green / amber / red, which mean state. -->
             <LinearGradientBrush x:Key="CardTintBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#1F1E3B"/>
+                <GradientStop Offset="0" Color="#262552"/>
                 <GradientStop Offset="0.75" Color="#17181E"/>
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="CardTintCoreBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#13283A"/>
+                <GradientStop Offset="0" Color="#122F48"/>
                 <GradientStop Offset="0.75" Color="#17181E"/>
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="CardTintGatewayBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#261C3B"/>
+                <GradientStop Offset="0" Color="#2E2050"/>
                 <GradientStop Offset="0.75" Color="#17181E"/>
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="CardTintRealtimeBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#2B1824"/>
+                <GradientStop Offset="0" Color="#381A2E"/>
                 <GradientStop Offset="0.75" Color="#17181E"/>
             </LinearGradientBrush>
             <SolidColorBrush x:Key="GroupCoreSubtleBrush" Color="#10283A"/>
@@ -112,6 +132,7 @@
             <SolidColorBrush x:Key="ControlFillBrush" Color="#F0F1F6"/>
             <SolidColorBrush x:Key="ControlFillHoverBrush" Color="#E6E8F0"/>
             <SolidColorBrush x:Key="ControlFillPressedBrush" Color="#DCDFE9"/>
+            <SolidColorBrush x:Key="ControlFillClearBrush" Color="#00F0F1F6"/>
             <SolidColorBrush x:Key="StrokeSubtleBrush" Color="#E1E3EC"/>
             <SolidColorBrush x:Key="StrokeStrongBrush" Color="#C6CAD8"/>
 
@@ -150,21 +171,32 @@
             <SolidColorBrush x:Key="WarningStrokeBrush" Color="#F0D28C"/>
             <SolidColorBrush x:Key="WarningStrokeHoverBrush" Color="#E6BF5F"/>
 
+            <!-- List-card shadows (see the Dark dictionary): the long glow is the card's border color again, with a soft navy
+                 contact shadow and a white line along the top edge. -->
+            <BoxShadows x:Key="CardShadow">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #B3C6CAD8</BoxShadows>
+            <BoxShadows x:Key="CardShadowHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #C6CAD8</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccent">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #C5C4F3</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccentHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #ABAAEC</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccess">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #591A9F5B</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccessHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #6613774A</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarning">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #59D98E04</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarningHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #668A5A00</BoxShadows>
+
             <!-- Card colors (see the Dark dictionary): a wash of the hue into white. -->
             <LinearGradientBrush x:Key="CardTintBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#EEEEFD"/>
+                <GradientStop Offset="0" Color="#E4E4FB"/>
                 <GradientStop Offset="0.75" Color="#FFFFFF"/>
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="CardTintCoreBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#E7F3FE"/>
+                <GradientStop Offset="0" Color="#DAEDFD"/>
                 <GradientStop Offset="0.75" Color="#FFFFFF"/>
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="CardTintGatewayBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#F4ECFE"/>
+                <GradientStop Offset="0" Color="#EBDEFD"/>
                 <GradientStop Offset="0.75" Color="#FFFFFF"/>
             </LinearGradientBrush>
             <LinearGradientBrush x:Key="CardTintRealtimeBrush" StartPoint="0%,0%" EndPoint="100%,100%">
-                <GradientStop Offset="0" Color="#FDEDF5"/>
+                <GradientStop Offset="0" Color="#FBE0EE"/>
                 <GradientStop Offset="0.75" Color="#FFFFFF"/>
             </LinearGradientBrush>
             <SolidColorBrush x:Key="GroupCoreSubtleBrush" Color="#E0F0FD"/>

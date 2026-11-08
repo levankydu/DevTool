@@ -1,4 +1,4 @@
-<UserControl xmlns="https://github.com/avaloniaui"
+<UserControl xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="PathwayDevTool.Views.Pages.RemotePage"
              x:CompileBindings="False"
@@ -23,11 +23,21 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal"
                                     Spacing="8" VerticalAlignment="Center">
-                            <Button Classes="action ghost" Content="Cancel"
-                                    Command="{Binding CancelRemoteProfileCommand}"/>
-                            <Button Classes="action success-subtle" Content="Save"
+                            <Button Classes="action ghost" 
+                                    Command="{Binding CancelRemoteProfileCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:FluentIcon Icon="Dismiss" Classes="xs"/>
+                                    <TextBlock Text="Cancel" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button Classes="action success-subtle" 
                                     MinWidth="86"
-                                    Command="{Binding SaveRemoteProfileCommand}"/>
+                                    Command="{Binding SaveRemoteProfileCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:FluentIcon Icon="Save" Classes="xs"/>
+                                    <TextBlock Text="Save" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                     </Grid>
 
@@ -56,16 +66,26 @@
                             <StackPanel Spacing="4">
                                 <TextBlock Text="TARGET OS" Classes="section"/>
                                 <StackPanel Orientation="Horizontal" Spacing="8">
-                                    <Button Content="Windows" Classes="action"
+                                    <Button Classes="action"
                                             Classes.in-collection="{Binding EditingRemoteProfile.IsWindowsProfile}"
                                             Command="{Binding SetRemoteOsCommand}"
                                             CommandParameter="Windows"
-                                            ToolTip.Tip="Remote desktop (RDP)"/>
-                                    <Button Content="Linux" Classes="action"
+                                            ToolTip.Tip="Remote desktop (RDP)">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ic:FluentIcon Icon="Desktop" Classes="xs"/>
+                                            <TextBlock Text="Windows" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
+                                    <Button Classes="action"
                                             Classes.in-collection="{Binding EditingRemoteProfile.IsLinuxProfile}"
                                             Command="{Binding SetRemoteOsCommand}"
                                             CommandParameter="Linux"
-                                            ToolTip.Tip="SSH shell"/>
+                                            ToolTip.Tip="SSH shell">
+                                        <StackPanel Orientation="Horizontal" Spacing="6">
+                                            <ic:FluentIcon Icon="WindowConsole" Classes="xs"/>
+                                            <TextBlock Text="Linux" VerticalAlignment="Center"/>
+                                        </StackPanel>
+                                    </Button>
                                 </StackPanel>
                             </StackPanel>
                             <StackPanel Spacing="4" Width="150"
@@ -90,9 +110,14 @@
                             <TextBox Text="{Binding EditingRemoteProfile.PemPath}"
                                      PlaceholderText="Leave empty to authenticate by password"/>
                             <Button Grid.Column="1" Classes="action secondary"
-                                    Content="Browse..."
+                                    
                                     Command="{Binding BrowsePemFileCommand}"
-                                    VerticalAlignment="Center"/>
+                                    VerticalAlignment="Center">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:FluentIcon Icon="FolderOpen" Classes="xs"/>
+                                    <TextBlock Text="Browse..." VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </Grid>
                     </StackPanel>
 
@@ -100,12 +125,22 @@
                                 IsVisible="{Binding EditingRemoteProfile.IsWindowsProfile}">
                         <TextBlock Text="REMOTE APPLICATION" Classes="section"/>
                         <StackPanel Orientation="Horizontal" Spacing="8">
-                            <Button Content="Windows RDP (mstsc)" Classes="action"
+                            <Button  Classes="action"
                                     Classes.in-collection="{Binding EditingRemoteProfile.UseBuiltinRdp}"
-                                    Command="{Binding SetRdpBuiltInCommand}"/>
-                            <Button Content="Custom application..." Classes="action"
+                                    Command="{Binding SetRdpBuiltInCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:FluentIcon Icon="Desktop" Classes="xs"/>
+                                    <TextBlock Text="Windows RDP (mstsc)" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                            <Button  Classes="action"
                                     Classes.in-collection="{Binding EditingRemoteProfile.UseBuiltinRdp, Converter={StaticResource InverseBoolConverter}}"
-                                    Command="{Binding SetRdpCustomCommand}"/>
+                                    Command="{Binding SetRdpCustomCommand}">
+                                <StackPanel Orientation="Horizontal" Spacing="6">
+                                    <ic:FluentIcon Icon="Open" Classes="xs"/>
+                                    <TextBlock Text="Custom application..." VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
                         </StackPanel>
                         <StackPanel Spacing="6"
                                     IsVisible="{Binding EditingRemoteProfile.UseBuiltinRdp, Converter={StaticResource InverseBoolConverter}}">
@@ -113,9 +148,14 @@
                                 <TextBox Text="{Binding EditingRemoteProfile.RdpClientPath}"
                                          PlaceholderText="Path to the local remote-desktop application (.exe)"/>
                                 <Button Grid.Column="1" Classes="action secondary"
-                                        Content="Browse..."
+                                        
                                         Command="{Binding BrowseRdpClientCommand}"
-                                        VerticalAlignment="Center"/>
+                                        VerticalAlignment="Center">
+                                    <StackPanel Orientation="Horizontal" Spacing="6">
+                                        <ic:FluentIcon Icon="FolderOpen" Classes="xs"/>
+                                        <TextBlock Text="Browse..." VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
                             </Grid>
                             <TextBox Text="{Binding EditingRemoteProfile.RdpClientArgs}"
                                      PlaceholderText="Optional arguments — tokens {host} {port} {user} {password} are replaced"/>
@@ -137,18 +177,33 @@
                         HorizontalAlignment="Left" Padding="3" Margin="0,0,0,4"
                         IsVisible="{Binding HasRemoteProfiles}">
                     <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Classes="seg" Content="All"
+                        <Button Classes="seg" 
                                 Classes.active="{Binding IsRemoteCategoryAll}"
                                 Command="{Binding SetRemoteCategoryCommand}"
-                                CommandParameter="All"/>
-                        <Button Classes="seg" Content="Windows"
+                                CommandParameter="All">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:FluentIcon Icon="Grid" Classes="xs"/>
+                                <TextBlock Text="All" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="seg"
                                 Classes.active="{Binding IsRemoteCategoryWindows}"
                                 Command="{Binding SetRemoteCategoryCommand}"
-                                CommandParameter="Windows"/>
-                        <Button Classes="seg" Content="Linux"
+                                CommandParameter="Windows">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:FluentIcon Icon="Desktop" Classes="xs"/>
+                                <TextBlock Text="Windows" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                        <Button Classes="seg"
                                 Classes.active="{Binding IsRemoteCategoryLinux}"
                                 Command="{Binding SetRemoteCategoryCommand}"
-                                CommandParameter="Linux"/>
+                                CommandParameter="Linux">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:FluentIcon Icon="WindowConsole" Classes="xs"/>
+                                <TextBlock Text="Linux" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
                     </StackPanel>
                 </Border>
 
@@ -156,7 +211,7 @@
                     <ScrollViewer HorizontalScrollBarVisibility="Disabled"
                                   IsVisible="{Binding HasRemoteCategoryProfiles}">
                         <ItemsControl ItemsSource="{Binding RemoteCategoryProfiles}"
-                                      Margin="0,4,0,8">
+                                      Margin="0,0,0,12">
                             <ItemsControl.ItemsPanel>
                                 <ItemsPanelTemplate>
                                     <WrapPanel Orientation="Horizontal"/>
@@ -165,7 +220,7 @@
                             <ItemsControl.ItemTemplate>
                                 <DataTemplate>
                                     <Border Classes="card inner tinted hover-lift" Width="330"
-                                            Margin="0,0,12,12" Padding="15"
+                                            Margin="0,4,12,8" Padding="15"
                                             PointerPressed="RemoteCard_PointerPressed"
                                             PointerMoved="RemoteCard_PointerMoved"
                                             PointerReleased="RemoteCard_PointerReleased"
@@ -178,16 +233,12 @@
                                                         VerticalAlignment="Center">
                                                     <Panel HorizontalAlignment="Center"
                                                            VerticalAlignment="Center">
-                                                        <Path Data="{StaticResource IconMonitor}"
-                                                              Stroke="{DynamicResource AccentTextBrush}"
-                                                              StrokeThickness="1.5" Width="15" Height="15"
-                                                              Stretch="Uniform"
-                                                              IsVisible="{Binding IsWindowsProfile}"/>
-                                                        <Path Data="{StaticResource IconTerminal}"
-                                                              Stroke="{DynamicResource AccentTextBrush}"
-                                                              StrokeThickness="1.5" Width="15" Height="15"
-                                                              Stretch="Uniform"
-                                                              IsVisible="{Binding IsLinuxProfile}"/>
+                                                        <ic:FluentIcon Icon="Desktop"
+                                                                       Classes="sm accent"
+                                                                       IsVisible="{Binding IsWindowsProfile}"/>
+                                                        <ic:FluentIcon Icon="WindowConsole"
+                                                                       Classes="sm accent"
+                                                                       IsVisible="{Binding IsLinuxProfile}"/>
                                                     </Panel>
                                                 </Border>
                                                 <StackPanel Grid.Column="1" Margin="9,0,8,0"
@@ -222,11 +273,10 @@
                                                         CommandParameter="{Binding}"
                                                         ToolTip.Tip="Open a remote session">
                                                     <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <Path Data="{StaticResource IconPlay}"
-                                                              Fill="{Binding $parent[Button].Foreground}"
-                                                              Width="10" Height="10"
-                                                              Stretch="Uniform"
-                                                              VerticalAlignment="Center"/>
+                                                        <ic:FluentIcon Icon="Play"
+                                                                       IconVariant="Filled"
+                                                                       Classes="xs"
+                                                                       VerticalAlignment="Center"/>
                                                         <TextBlock Text="Connect"
                                                                    Foreground="{Binding $parent[Button].Foreground}"
                                                                    VerticalAlignment="Center"/>
@@ -239,19 +289,13 @@
                                                             Command="{Binding DataContext.EditRemoteProfileCommand, ElementName=Root}"
                                                             CommandParameter="{Binding}"
                                                             ToolTip.Tip="Edit profile">
-                                                        <Path Data="{StaticResource IconPencil}"
-                                                              Stroke="{Binding $parent[Button].Foreground}"
-                                                              StrokeThickness="1.6" Width="14" Height="14"
-                                                              Stretch="Uniform"/>
+                                                        <ic:FluentIcon Icon="Edit" Classes="sm"/>
                                                     </Button>
                                                     <Button Classes="icon-btn danger-hover"
                                                             Command="{Binding DataContext.DeleteRemoteProfileCommand, ElementName=Root}"
                                                             CommandParameter="{Binding}"
                                                             ToolTip.Tip="Delete profile">
-                                                        <Path Data="{StaticResource IconTrash}"
-                                                              Stroke="{Binding $parent[Button].Foreground}"
-                                                              StrokeThickness="1.6" Width="14" Height="14"
-                                                              Stretch="Uniform"/>
+                                                        <ic:FluentIcon Icon="Delete" Classes="sm"/>
                                                     </Button>
                                                 </StackPanel>
                                             </Grid>
@@ -280,20 +324,21 @@
                     <Border Width="52" Height="52" CornerRadius="14"
                             Background="{DynamicResource ControlFillBrush}"
                             HorizontalAlignment="Center">
-                        <Path Data="{StaticResource IconServer}"
-                              Stroke="{DynamicResource TextTertiaryBrush}"
-                              StrokeThickness="1.6" Width="22" Height="22"
-                              Stretch="Uniform" HorizontalAlignment="Center"
-                              VerticalAlignment="Center"/>
+                        <ic:FluentIcon Icon="DesktopSignal" Classes="lg muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Border>
                     <TextBlock Text="No profiles yet" FontSize="15"
                                FontWeight="DemiBold" HorizontalAlignment="Center"/>
                     <TextBlock Text="Save a connection profile, then connect with one click."
                                Classes="caption" TextAlignment="Center" TextWrapping="Wrap"/>
                     <Button Classes="secondary action"
-                            Content="Create the first profile"
+                            
                             Command="{Binding NewRemoteProfileCommand}"
-                            HorizontalAlignment="Center" Margin="0,4,0,0"/>
+                            HorizontalAlignment="Center" Margin="0,4,0,0">
+                        <StackPanel Orientation="Horizontal" Spacing="6">
+                            <ic:FluentIcon Icon="Add" Classes="xs"/>
+                            <TextBlock Text="Create the first profile" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
                 </StackPanel>
 
                 <StackPanel Grid.Row="1"

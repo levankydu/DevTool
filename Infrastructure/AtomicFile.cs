@@ -70,7 +70,17 @@ public static class AtomicFile
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
 
         // FileMode.Create also clears a leftover .tmp from an earlier crash.
-        using (var stream = new FileStream(tmp, FileMode.Create, FileAccess.Write, FileShare.None))
+        // UnixCreateMode: the file may hold a stored password, so on Linux it is created readable by its owner only
+        // (it replaces the target below, so the saved file keeps that mode). Ignored on Windows.
+        var options = new FileStreamOptions
+        {
+            Mode = FileMode.Create,
+            Access = FileAccess.Write,
+            Share = FileShare.None
+        };
+        if (!OperatingSystem.IsWindows())
+            options.UnixCreateMode = UnixFileMode.UserRead | UnixFileMode.UserWrite;
+        using (var stream = new FileStream(tmp, options))
         {
             stream.Write(Utf8NoBom.GetBytes(content));
             stream.Flush(flushToDisk: true);

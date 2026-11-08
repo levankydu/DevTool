@@ -61,7 +61,7 @@ public partial class MainViewModel
         0 => IsLoaded
             ? "Start, stop and monitor the services of the loaded solution."
             : "Load a solution to get started.",
-        1 => "Build and watch the React frontends of the loaded solution.",
+        1 => "Build and watch the frontends of the loaded solution.",
         2 => "Saved profiles to open shells or desktops.",
         _ => "Workspace preferences, shortcuts and application information."
     };

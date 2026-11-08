@@ -1,4 +1,5 @@
 <Styles xmlns="https://github.com/avaloniaui"
+        xmlns:ic="using:FluentIcons.Avalonia"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ===================== Dialogs (built in AvaloniaDialogService) ===================== -->
@@ -8,19 +9,25 @@
     <Style Selector="Border.dialog-icon">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
     </Style>
-    <Style Selector="Border.dialog-icon > TextBlock">
+    <Style Selector="Border.dialog-icon > ic|FluentIcon">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
     </Style>
     <Style Selector="Border.dialog-icon.warning">
         <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}"/>
     </Style>
-    <Style Selector="Border.dialog-icon.warning > TextBlock">
+    <Style Selector="Border.dialog-icon.warning > ic|FluentIcon">
         <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}"/>
     </Style>
     <Style Selector="Border.dialog-icon.error">
         <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
     </Style>
-    <Style Selector="Border.dialog-icon.error > TextBlock">
+    <Style Selector="Border.dialog-icon.error > ic|FluentIcon">
         <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon.success">
+        <Setter Property="Background" Value="{DynamicResource SuccessSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.dialog-icon.success > ic|FluentIcon">
+        <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}"/>
     </Style>
 </Styles>
