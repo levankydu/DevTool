@@ -1,0 +1,146 @@
+<Window xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        x:Class="PathwayDevTool.Views.ModulePickerWindow"
+        x:CompileBindings="False"
+        Classes="dialog"
+        Title="Modules"
+        Icon="/Assets/icon.ico"
+        Width="720" Height="660"
+        MinWidth="600" MinHeight="460"
+        WindowStartupLocation="CenterOwner"
+        ShowInTaskbar="False">
+
+    <!-- The modules to build for one frontend (DataContext = its FrontendProject). The check boxes are bound to the
+         project directly; Cancel / Esc / the close button put the choice back as it was when the window opened
+         (ModulePickerWindow.axaml.cs). The window only chooses: Build is the button on the card. -->
+    <Window.Resources>
+        <DataTemplate x:Key="ModuleCheckTemplate">
+            <CheckBox Classes="compact" IsChecked="{Binding IsSelected}" Margin="0,0,10,0"
+                      ToolTip.Tip="{Binding Name}">
+                <TextBlock Text="{Binding Name}" TextTrimming="CharacterEllipsis"/>
+            </CheckBox>
+        </DataTemplate>
+    </Window.Resources>
+
+    <Grid RowDefinitions="Auto,Auto,*,Auto">
+
+        <!-- Header: the project and how much of it the choice builds. -->
+        <Grid ColumnDefinitions="Auto,*,Auto" Margin="24,20,24,0">
+            <Border Classes="dialog-icon" Width="38" Height="38" CornerRadius="10" VerticalAlignment="Center">
+                <ic:FluentIcon Icon="Layer" Classes="md" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+            </Border>
+            <StackPanel Grid.Column="1" Margin="12,0,12,0" VerticalAlignment="Center" Spacing="2">
+                <TextBlock Text="{Binding Name}" FontSize="16" FontWeight="SemiBold"
+                           TextTrimming="CharacterEllipsis"/>
+                <TextBlock Text="{Binding RelativeProjectPath}" Classes="caption"
+                           TextTrimming="CharacterEllipsis"/>
+            </StackPanel>
+            <Border Grid.Column="2" Classes="pill" VerticalAlignment="Center"
+                    ToolTip.Tip="Modules that a build will compile">
+                <TextBlock VerticalAlignment="Center">
+                    <Run Text="Modules:" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                    <Run Text="{Binding ModuleSummary}" FontWeight="SemiBold"/>
+                </TextBlock>
+            </Border>
+        </Grid>
+
+        <!-- All, and the bulk actions for a hand-made choice. -->
+        <Grid Grid.Row="1" ColumnDefinitions="*,Auto" Margin="24,18,24,0">
+            <StackPanel Orientation="Horizontal" Spacing="10" VerticalAlignment="Center">
+                <CheckBox IsChecked="{Binding BuildAllModules}" Content="All" FontWeight="SemiBold"
+                          VerticalAlignment="Center"/>
+                <TextBlock Classes="caption" VerticalAlignment="Center"
+                           Text="Every module, with the app's own build command"/>
+            </StackPanel>
+            <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="6"
+                        IsEnabled="{Binding IsPickingModules}">
+                <Button Classes="action" Content="Select all" Command="{Binding SelectAllModulesCommand}"/>
+                <Button Classes="action" Content="Clear" Command="{Binding ClearModulesCommand}"/>
+            </StackPanel>
+        </Grid>
+
+        <!-- The sections. A disabled ScrollViewer would not scroll, so only the lists inside it follow All. -->
+        <ScrollViewer Grid.Row="2" Margin="0,14,0,0" HorizontalScrollBarVisibility="Disabled">
+            <StackPanel Spacing="12" Margin="24,0,24,16">
+
+                <!-- SHARED: common-lib (the library src/common, built first by build:common-lib; not a module) and the
+                     modules built to be embedded in the .cshtml pages. -->
+                <Border Classes="dialog-section" IsVisible="{Binding HasSharedSection}">
+                    <StackPanel Spacing="8">
+                        <StackPanel Spacing="2">
+                            <TextBlock Classes="section" Text="SHARED"/>
+                            <TextBlock Classes="caption" TextWrapping="Wrap"
+                                       Text="The shared library and the parts that are embedded in the .cshtml pages"/>
+                        </StackPanel>
+                        <CheckBox Classes="compact" IsChecked="{Binding BuildCommonLib}"
+                                  IsVisible="{Binding HasCommonLib}"
+                                  IsEnabled="{Binding IsPickingModules}"
+                                  ToolTip.Tip="Builds src/common (pw-common) before the modules. Turn it off only when nothing in src/common changed: the modules are then built against its last build.">
+                            <TextBlock>
+                                <Run Text="common-lib"/>
+                                <Run Text="(src/common, built first)"
+                                     Foreground="{DynamicResource TextTertiaryBrush}"/>
+                            </TextBlock>
+                        </CheckBox>
+                        <ItemsControl ItemsSource="{Binding SharedModules}"
+                                      IsVisible="{Binding HasSharedModules}"
+                                      IsEnabled="{Binding IsPickingModules}"
+                                      ItemTemplate="{StaticResource ModuleCheckTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemWidth="205"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- MODULES: the pages. -->
+                <Border Classes="dialog-section">
+                    <StackPanel Spacing="8">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <TextBlock Classes="section" Text="MODULES" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Classes="caption" VerticalAlignment="Center"
+                                       Text="{Binding PageModules.Count, StringFormat='{}{0} modules'}"/>
+                        </Grid>
+                        <ItemsControl ItemsSource="{Binding PageModules}"
+                                      IsEnabled="{Binding IsPickingModules}"
+                                      ItemTemplate="{StaticResource ModuleCheckTemplate}">
+                            <ItemsControl.ItemsPanel>
+                                <ItemsPanelTemplate>
+                                    <WrapPanel ItemWidth="205"/>
+                                </ItemsPanelTemplate>
+                            </ItemsControl.ItemsPanel>
+                        </ItemsControl>
+                    </StackPanel>
+                </Border>
+
+                <!-- Only for an app whose shared chunks have fixed file names (Web Inmate). -->
+                <Border Classes="notice warning" IsVisible="{Binding HasFixedChunkNames}">
+                    <Grid ColumnDefinitions="Auto,*">
+                        <ic:FluentIcon Icon="Warning" Classes="sm warning" VerticalAlignment="Top" Margin="0,1,8,0"/>
+                        <TextBlock Grid.Column="1" FontSize="12" TextWrapping="Wrap"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"
+                                   Text="This app's shared files (common, vendor) are rewritten by every build. After a build of selected modules, the modules left out may stop working until the next build of All."/>
+                    </Grid>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- Footer. -->
+        <Border Grid.Row="3" Classes="dialog-footer">
+            <Grid ColumnDefinitions="*,Auto">
+                <StackPanel Orientation="Horizontal" Spacing="6" VerticalAlignment="Center"
+                            IsVisible="{Binding !CanBuildChoice}">
+                    <ic:FluentIcon Icon="Warning" Classes="xs warning" VerticalAlignment="Center"/>
+                    <TextBlock Classes="caption" VerticalAlignment="Center"
+                               Text="Nothing to build: pick a module, or All"/>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8">
+                    <Button Content="Cancel" MinWidth="88" Click="Cancel_Click"/>
+                    <Button Classes="primary" Content="Save" MinWidth="88" Click="Save_Click"/>
+                </StackPanel>
+            </Grid>
+        </Border>
+    </Grid>
+</Window>

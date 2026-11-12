@@ -35,15 +35,12 @@ public static class RemoteLauncher
         var error = Validate(profile);
         if (!string.IsNullOrEmpty(error)) throw new InvalidOperationException(error);
 
-        // A user-chosen client application is honoured on every platform.
-        if (!profile.UseBuiltinRdp)
+        // A user-chosen client application is honoured on every platform. Only a Windows profile has the option (the editor
+        // hides it for Linux profiles), so a stale UseBuiltinRdp = false left from before the profile was switched to Linux
+        // must not start a hidden client: Validate does not check its path for a Linux profile either.
+        if (profile.IsWindowsProfile && !profile.UseBuiltinRdp)
         {
-            Start(new ProcessStartInfo
-            {
-                FileName = profile.RdpClientPath!,
-                Arguments = RenderArgs(profile.RdpClientArgs, profile),
-                UseShellExecute = true
-            });
+            Start(BuildCustomClientStartInfo(profile));
             return;
         }
 
@@ -73,25 +70,13 @@ public static class RemoteLauncher
         // manager entry is cleared again shortly after connect.
         if (!string.IsNullOrWhiteSpace(p.PasswordPlain))
         {
-            Start(new ProcessStartInfo
-            {
-                FileName = cmdkey,
-                Arguments = $"/generic:{target} /user:{p.UserName} /pass:{p.PasswordPlain}",
-                CreateNoWindow = true,
-                UseShellExecute = false
-            });
+            Start(BuildCmdkeyStartInfo(cmdkey, $"/generic:{target}", $"/user:{p.UserName}", $"/pass:{p.PasswordPlain}"));
             _ = Task.Run(async () =>
             {
                 try
                 {
                     await Task.Delay(TimeSpan.FromSeconds(60));
-                    Start(new ProcessStartInfo
-                    {
-                        FileName = cmdkey,
-                        Arguments = $"/delete:{target}",
-                        CreateNoWindow = true,
-                        UseShellExecute = false
-                    });
+                    Start(BuildCmdkeyStartInfo(cmdkey, $"/delete:{target}"));
                 }
                 catch { }
             });
@@ -115,14 +100,7 @@ public static class RemoteLauncher
         var plink = RequiresPlink(p) ? FindPlink() : null;
         if (plink is not null)
         {
-            Start(new ProcessStartInfo
-            {
-                FileName = "cmd.exe",
-                // The password is quoted for cmd as well as for plink: an unquoted & | < > ^ ( ) in it would be read by cmd as
-                // a command separator or redirection and the login would fail (or run something else).
-                Arguments = $"/k \"\"{plink}\" -ssh -P {port} -pw {CmdQuote(p.PasswordPlain)} {host}\"",
-                UseShellExecute = true
-            });
+            Start(BuildWindowsPlinkStartInfo(plink, port, host, p.PasswordPlain));
             return;
         }
 
@@ -135,18 +113,52 @@ public static class RemoteLauncher
         });
     }
 
+    /// <summary>Environment variable that carries the plink password to cmd (see <see cref="BuildWindowsPlinkStartInfo"/>).</summary>
+    internal const string PlinkPasswordVariable = "PATHWAY_PLINK_PASSWORD";
+
+    /// <summary>
+    /// <c>cmd /k plink ...</c> in a new console. The password never appears in the text cmd parses: it travels in an
+    /// environment variable already quoted for plink (<see cref="CommandLine.QuoteArgument"/>) and is put into the command by <c>/v:on</c>
+    /// delayed expansion (<c>!VAR!</c>), which happens <b>after</b> cmd has parsed the line. Putting it into the command
+    /// text instead would let cmd read <c>%NAME%</c> as one of its variables and <c>&amp; | &lt; &gt; ^ ( )</c> as operators, even inside
+    /// quotes (or, with <c>%VAR%</c> expansion, before the line is parsed at all). Host / user go through <see cref="CmdQuote"/>.
+    /// </summary>
+    internal static ProcessStartInfo BuildWindowsPlinkStartInfo(string plink, int port, string host, string password, bool keepOpen = true)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = "cmd.exe",
+            Arguments = $"/v:on {(keepOpen ? "/k" : "/c")} \"\"{plink}\" -ssh -P {port} -pw !{PlinkPasswordVariable}! {CmdQuote(host)}\"",
+            // false so the environment can be set; a console program started by this window-less tool still gets its own window.
+            UseShellExecute = false
+        };
+        // cmd never parses this value (delayed expansion pastes it in afterwards), so it is quoted for plink alone: the
+        // C runtime / PuTTY rules (\" and doubled backslashes), not cmd's doubled quotes.
+        startInfo.EnvironmentVariables[PlinkPasswordVariable] = CommandLine.QuoteArgument(password);
+        return startInfo;
+    }
+
     // ============ Linux app host ============
+
+    /// <summary>
+    /// FreeRDP clients in the order they are tried, with the spelling of "accept the server certificate" each understands.
+    /// FreeRDP 3 ships its binaries as <c>xfreerdp3</c> / <c>sdl-freerdp3</c> / <c>wlfreerdp3</c> on Debian and Ubuntu (the
+    /// plain names there are FreeRDP 2) and replaced <c>/cert-ignore</c> with <c>/cert:ignore</c>; FreeRDP 2 only knows the
+    /// old form, and a FreeRDP 3 build under a plain name still accepts it (deprecated).
+    /// </summary>
+    private static readonly (string Exe, string CertIgnore)[] FreeRdpClients =
+    [
+        ("xfreerdp3", "/cert:ignore"),
+        ("sdl-freerdp3", "/cert:ignore"),
+        ("wlfreerdp3", "/cert:ignore"),
+        ("xfreerdp", "/cert-ignore"),
+        ("wlfreerdp", "/cert-ignore"),
+        ("freerdp", "/cert-ignore"),
+    ];
 
     private static void LaunchRdpFromLinux(RemoteProfile p)
     {
-        var tokens = new List<string> { $"/v:{p.Host}:{PortOf(p)}", "/cert-ignore" };
-        if (!string.IsNullOrWhiteSpace(p.UserName))
-        {
-            tokens.Add($"/u:{p.UserName}");
-            tokens.Add($"/p:{p.PasswordPlain}");
-        }
-
-        foreach (var exe in new[] { "xfreerdp", "wlfreerdp", "freerdp" })
+        foreach (var (exe, certIgnore) in FreeRdpClients)
         {
             var path = TerminalTools.FindOnPath(exe);
             if (path is null) continue;
@@ -154,14 +166,28 @@ public static class RemoteLauncher
             // ArgumentList, not a joined string: the arguments reach the program exactly as they are, so a password
             // with a quote or a backslash needs no escaping (a string is split again by .NET with Windows rules).
             var startInfo = new ProcessStartInfo { FileName = path, UseShellExecute = false };
-            foreach (var token in tokens)
+            foreach (var token in FreeRdpArguments(p, certIgnore))
                 startInfo.ArgumentList.Add(token);
             Start(startInfo);
             return;
         }
 
         throw new InvalidOperationException(
-            "No FreeRDP client found (looked for xfreerdp / wlfreerdp). Install freerdp or pick a custom remote application in the profile.");
+            "No FreeRDP client found (looked for xfreerdp3 / sdl-freerdp3 / xfreerdp / wlfreerdp). Install freerdp or pick a custom remote application in the profile.");
+    }
+
+    internal static List<string> FreeRdpArguments(RemoteProfile p, string certIgnore)
+    {
+        var tokens = new List<string> { $"/v:{p.Host}:{PortOf(p)}", certIgnore };
+        if (!string.IsNullOrWhiteSpace(p.UserName))
+            tokens.Add($"/u:{p.UserName}");
+
+        // No "/p:" with nothing after it: FreeRDP would try an empty password and fail, while without it the client asks.
+        // That is also what a profile copied from Windows (its DPAPI password cannot be read here) gets.
+        string password = p.PasswordPlain;
+        if (!string.IsNullOrWhiteSpace(p.UserName) && password.Length > 0)
+            tokens.Add($"/p:{password}");
+        return tokens;
     }
 
     private static void LaunchLinuxSshFromLinux(RemoteProfile p)
@@ -174,17 +200,27 @@ public static class RemoteLauncher
         if (exe is not null)
         {
             // ArgumentList for the same reason as above: no quoting to get wrong for a password or a key path.
-            var startInfo = new ProcessStartInfo { FileName = exe, UseShellExecute = false };
-            foreach (var token in prefix.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-                startInfo.ArgumentList.Add(token);
-            foreach (var token in tokens)
-                startInfo.ArgumentList.Add(token);
-            Start(startInfo);
+            Start(TerminalTools.StartInfoFor(exe, prefix, KeepOpenOnFailure(tokens)));
             return;
         }
 
         throw new InvalidOperationException(
-            "No terminal emulator found (looked for x-terminal-emulator, gnome-terminal, konsole, xfce4-terminal, mate-terminal, xterm, alacritty, kitty). Install one or run ssh manually.");
+            $"No terminal emulator found (looked for {TerminalTools.SupportedTerminals}). Install one or run ssh manually.");
+    }
+
+    /// <summary>
+    /// Wraps a command so that, when it fails (host unreachable, wrong password, ...), the terminal waits for Enter instead
+    /// of closing with the error. A terminal closes with the program it runs, and on Windows <c>cmd /k</c> already stays
+    /// open; a session that ends normally still closes the window. The command travels as positional parameters of
+    /// <c>sh</c>, so nothing in it (a password) is parsed by the shell.
+    /// </summary>
+    internal static List<string> KeepOpenOnFailure(IReadOnlyList<string> command)
+    {
+        const string script =
+            "\"$@\"; rc=$?; "
+            + "if [ \"$rc\" -ne 0 ]; then printf '\\n[%s exited with code %s] Press Enter to close...' \"$1\" \"$rc\"; read -r _; fi; "
+            + "exit \"$rc\"";
+        return ["sh", "-c", script, "sh", .. command];
     }
 
     // ============ shared helpers ============
@@ -247,10 +283,39 @@ public static class RemoteLauncher
         }
     }
 
-    /// <summary>Replaces {host} {port} {user} {password} tokens in a custom client's arguments.</summary>
-    private static string RenderArgs(string? template, RemoteProfile p) => template?
-        .Replace("{host}", p.Host ?? "")
-        .Replace("{port}", p.Port.ToString())
-        .Replace("{user}", p.UserName ?? "")
-        .Replace("{password}", p.PasswordPlain) ?? "";
+    /// <summary>cmdkey (Windows Credential Manager) with its arguments as an argument list: a user name or password with a
+    /// space or a quote would be split or cut if the arguments were joined into one string first.</summary>
+    internal static ProcessStartInfo BuildCmdkeyStartInfo(string cmdkey, params string[] arguments)
+    {
+        var startInfo = new ProcessStartInfo { FileName = cmdkey, CreateNoWindow = true, UseShellExecute = false };
+        foreach (var argument in arguments)
+            startInfo.ArgumentList.Add(argument);
+        return startInfo;
+    }
+
+    /// <summary>The user's own client application. Windows starts it through the shell (as before); on Linux it is executed
+    /// directly, because <c>UseShellExecute</c> there would hand a file without the executable bit to <c>xdg-open</c>.</summary>
+    internal static ProcessStartInfo BuildCustomClientStartInfo(RemoteProfile p)
+    {
+        var startInfo = new ProcessStartInfo
+        {
+            FileName = p.RdpClientPath!,
+            UseShellExecute = OperatingSystem.IsWindows()
+        };
+        foreach (var argument in RenderArgs(p.RdpClientArgs, p))
+            startInfo.ArgumentList.Add(argument);
+        return startInfo;
+    }
+
+    /// <summary>
+    /// A custom client's argument template with {host} {port} {user} {password} replaced. The template is cut into arguments
+    /// first and the values go into the pieces, so a password with a space or a quote stays one argument whether or not the
+    /// template put quotes around the token.
+    /// </summary>
+    internal static List<string> RenderArgs(string? template, RemoteProfile p) =>
+        [.. CommandLine.Split(template).Select(token => token
+            .Replace("{host}", p.Host ?? "")
+            .Replace("{port}", p.Port.ToString())
+            .Replace("{user}", p.UserName ?? "")
+            .Replace("{password}", p.PasswordPlain))];
 }

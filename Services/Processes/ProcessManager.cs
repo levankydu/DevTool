@@ -21,6 +21,7 @@ public partial class ProcessManager
     private const int PortCheckIntervalMs = 100;
     private const int PortPollIntervalMs = 250;
     private const int PortProbeTimeoutMs = 250;
+    private const int ConnectAnywayEveryPolls = 20;
     private const int HotReloadRestartTimeoutSeconds = 300;
     private const int HotReloadStartTimeoutSeconds = 120;
     private const int OutputFlushIntervalMs = 200;

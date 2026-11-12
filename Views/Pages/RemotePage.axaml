@@ -4,6 +4,201 @@
              x:CompileBindings="False"
              x:Name="Root">
 
+    <UserControl.Resources>
+        <!-- One profile as a card. -->
+        <DataTemplate x:Key="RemoteCardTemplate">
+            <Border Classes="card inner tinted hover-lift" Width="320"
+                    Margin="14,8,14,20" Padding="15"
+                    PointerPressed="RemoteCard_PointerPressed"
+                    PointerMoved="RemoteCard_PointerMoved"
+                    PointerReleased="RemoteCard_PointerReleased"
+                    PointerCaptureLost="RemoteCard_PointerCaptureLost">
+                <Grid RowDefinitions="Auto,Auto,Auto">
+
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Width="30" Height="30" CornerRadius="8"
+                                Background="{DynamicResource AccentSubtleBrush}"
+                                VerticalAlignment="Center">
+                            <Panel HorizontalAlignment="Center"
+                                   VerticalAlignment="Center">
+                                <ic:FluentIcon Icon="Desktop"
+                                               Classes="sm accent"
+                                               IsVisible="{Binding IsWindowsProfile}"/>
+                                <ic:FluentIcon Icon="WindowConsole"
+                                               Classes="sm accent"
+                                               IsVisible="{Binding IsLinuxProfile}"/>
+                            </Panel>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="9,0,8,0"
+                                    VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                       FontWeight="DemiBold"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding HostPortText}"
+                                       Classes="caption mono"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                        <Border Grid.Column="2" Classes="pill">
+                            <TextBlock Text="{Binding OsType}"/>
+                        </Border>
+                    </Grid>
+
+                    <StackPanel Grid.Row="1" Margin="0,10,0,0" Spacing="2">
+                        <TextBlock Text="{Binding UserName}"
+                                   Classes="caption"
+                                   TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="Username"/>
+                        <TextBlock Text="{Binding PasswordStatusText}"
+                                   Classes="caption"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto"
+                          Margin="0,12,0,0">
+                        <Button Classes="primary"
+                                MinWidth="92" MinHeight="30"
+                                Command="{Binding DataContext.ConnectRemoteProfileCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="Open a remote session">
+                            <StackPanel Orientation="Horizontal" Spacing="6">
+                                <ic:FluentIcon Icon="Play"
+                                               IconVariant="Filled"
+                                               Classes="xs"
+                                               VerticalAlignment="Center"/>
+                                <TextBlock Text="Connect"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <StackPanel Grid.Column="2" Orientation="Horizontal"
+                                    Spacing="6">
+                            <Button Classes="icon-btn"
+                                    Command="{Binding DataContext.EditRemoteProfileCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Edit profile">
+                                <ic:FluentIcon Icon="Edit" Classes="sm"/>
+                            </Button>
+                            <Button Classes="icon-btn danger-hover"
+                                    Command="{Binding DataContext.DeleteRemoteProfileCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="Delete profile">
+                                <ic:FluentIcon Icon="Delete" Classes="sm"/>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- The same profile as one list row. Columns (repeated by the header in the page layout): spacer 14 | name + host * |
+             OS 88 | user 180 | password 130 | actions 180. No stripe: a profile has no state. The row takes the card's four
+             pointer handlers, so drag-to-reorder works in both layouts (RemotePage.axaml.cs draws a horizontal insertion
+             bar for the vertical list and a vertical one for the wrapping cards). -->
+        <DataTemplate x:Key="RemoteRowTemplate">
+            <Border Classes="card inner row" Margin="14,0,14,6" ClipToBounds="True"
+                    PointerPressed="RemoteCard_PointerPressed"
+                    PointerMoved="RemoteCard_PointerMoved"
+                    PointerReleased="RemoteCard_PointerReleased"
+                    PointerCaptureLost="RemoteCard_PointerCaptureLost">
+                <Grid ColumnDefinitions="14,*,88,180,130,180" Margin="0,10" ClipToBounds="True">
+
+                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,8,0">
+                        <Border Width="30" Height="30" CornerRadius="8"
+                                Background="{DynamicResource AccentSubtleBrush}"
+                                VerticalAlignment="Center">
+                            <Panel HorizontalAlignment="Center"
+                                   VerticalAlignment="Center">
+                                <ic:FluentIcon Icon="Desktop"
+                                               Classes="sm accent"
+                                               IsVisible="{Binding IsWindowsProfile}"/>
+                                <ic:FluentIcon Icon="WindowConsole"
+                                               Classes="sm accent"
+                                               IsVisible="{Binding IsLinuxProfile}"/>
+                            </Panel>
+                        </Border>
+                        <StackPanel Grid.Column="1" Margin="9,0,0,0"
+                                    VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                       FontWeight="DemiBold"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding HostPortText}"
+                                       Classes="caption mono"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <Border Grid.Column="2" Classes="pill" HorizontalAlignment="Left" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding OsType}"/>
+                    </Border>
+
+                    <TextBlock Grid.Column="3" Text="{Binding UserName}"
+                               Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0"
+                               TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="Username"/>
+
+                    <TextBlock Grid.Column="4" Text="{Binding PasswordStatusText}"
+                               Classes="caption" VerticalAlignment="Center" Margin="0,0,8,0"
+                               TextTrimming="CharacterEllipsis"/>
+
+                    <Grid Grid.Column="5" ColumnDefinitions="92,6,28,6,28" Margin="8,0,0,0"
+                          HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <Button Classes="primary"
+                                MinWidth="92" MinHeight="30"
+                                Command="{Binding DataContext.ConnectRemoteProfileCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="Open a remote session">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                <ic:FluentIcon Icon="Play"
+                                               IconVariant="Filled"
+                                               Classes="xs"
+                                               VerticalAlignment="Center"/>
+                                <TextBlock Text="Connect"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Grid.Column="2" Classes="icon-btn"
+                                Command="{Binding DataContext.EditRemoteProfileCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="Edit profile">
+                            <ic:FluentIcon Icon="Edit" Classes="sm"/>
+                        </Button>
+                        <Button Grid.Column="4" Classes="icon-btn danger-hover"
+                                Command="{Binding DataContext.DeleteRemoteProfileCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="Delete profile">
+                            <ic:FluentIcon Icon="Delete" Classes="sm"/>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- Card or List, from Settings → Item layout. The ItemsControl sets neither ItemTemplate nor ItemsPanel itself: a
+         local value would beat these styles and the layout switch would silently do nothing. Resources are declared
+         first because StaticResource is resolved when the styles are read. -->
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.items">
+            <Setter Property="ItemTemplate" Value="{StaticResource RemoteCardTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ItemsControl.items.list">
+            <Setter Property="ItemTemplate" Value="{StaticResource RemoteRowTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Vertical"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
     <!-- Saved remote-server profiles, editor and drag-to-reorder cards. Shown by MainView while IsRemotePage is true. -->
     <Grid>
 
@@ -170,11 +365,11 @@
         <Grid IsVisible="{Binding IsEditingRemote, Converter={StaticResource InverseBoolConverter}}">
             <!-- The list row is "*" so the ScrollViewer gets a bounded viewport; an Auto row would
                  measure it with infinite height and it would never scroll. -->
-            <Grid RowDefinitions="Auto,*">
+            <Grid RowDefinitions="Auto,Auto,*">
 
                 <Border Grid.Row="0" CornerRadius="8"
                         Background="{DynamicResource ControlFillBrush}"
-                        HorizontalAlignment="Left" Padding="3" Margin="0,0,0,4"
+                        HorizontalAlignment="Left" Padding="3" Margin="14,0,0,4"
                         IsVisible="{Binding HasRemoteProfiles}">
                     <StackPanel Orientation="Horizontal" Spacing="2">
                         <Button Classes="seg" 
@@ -207,117 +402,32 @@
                     </StackPanel>
                 </Border>
 
-                <Grid Grid.Row="1" RowDefinitions="*" ClipToBounds="True">
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                                  IsVisible="{Binding HasRemoteCategoryProfiles}">
-                        <ItemsControl ItemsSource="{Binding RemoteCategoryProfiles}"
-                                      Margin="0,0,0,12">
-                            <ItemsControl.ItemsPanel>
-                                <ItemsPanelTemplate>
-                                    <WrapPanel Orientation="Horizontal"/>
-                                </ItemsPanelTemplate>
-                            </ItemsControl.ItemsPanel>
-                            <ItemsControl.ItemTemplate>
-                                <DataTemplate>
-                                    <Border Classes="card inner tinted hover-lift" Width="330"
-                                            Margin="0,4,12,8" Padding="15"
-                                            PointerPressed="RemoteCard_PointerPressed"
-                                            PointerMoved="RemoteCard_PointerMoved"
-                                            PointerReleased="RemoteCard_PointerReleased"
-                                            PointerCaptureLost="RemoteCard_PointerCaptureLost">
-                                        <Grid RowDefinitions="Auto,Auto,Auto">
-
-                                            <Grid ColumnDefinitions="Auto,*,Auto">
-                                                <Border Width="30" Height="30" CornerRadius="8"
-                                                        Background="{DynamicResource AccentSubtleBrush}"
-                                                        VerticalAlignment="Center">
-                                                    <Panel HorizontalAlignment="Center"
-                                                           VerticalAlignment="Center">
-                                                        <ic:FluentIcon Icon="Desktop"
-                                                                       Classes="sm accent"
-                                                                       IsVisible="{Binding IsWindowsProfile}"/>
-                                                        <ic:FluentIcon Icon="WindowConsole"
-                                                                       Classes="sm accent"
-                                                                       IsVisible="{Binding IsLinuxProfile}"/>
-                                                    </Panel>
-                                                </Border>
-                                                <StackPanel Grid.Column="1" Margin="9,0,8,0"
-                                                            VerticalAlignment="Center" Spacing="1">
-                                                    <TextBlock Text="{Binding Name}" FontSize="13"
-                                                               FontWeight="DemiBold"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                    <TextBlock Text="{Binding HostPortText}"
-                                                               Classes="caption mono"
-                                                               TextTrimming="CharacterEllipsis"/>
-                                                </StackPanel>
-                                                <Border Grid.Column="2" Classes="pill">
-                                                    <TextBlock Text="{Binding OsType}"/>
-                                                </Border>
-                                            </Grid>
-
-                                            <StackPanel Grid.Row="1" Margin="0,10,0,0" Spacing="2">
-                                                <TextBlock Text="{Binding UserName}"
-                                                           Classes="caption"
-                                                           TextTrimming="CharacterEllipsis"
-                                                           ToolTip.Tip="Username"/>
-                                                <TextBlock Text="{Binding PasswordStatusText}"
-                                                           Classes="caption"
-                                                           TextTrimming="CharacterEllipsis"/>
-                                            </StackPanel>
-
-                                            <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto"
-                                                  Margin="0,12,0,0">
-                                                <Button Classes="primary"
-                                                        MinWidth="92" MinHeight="30"
-                                                        Command="{Binding DataContext.ConnectRemoteProfileCommand, ElementName=Root}"
-                                                        CommandParameter="{Binding}"
-                                                        ToolTip.Tip="Open a remote session">
-                                                    <StackPanel Orientation="Horizontal" Spacing="6">
-                                                        <ic:FluentIcon Icon="Play"
-                                                                       IconVariant="Filled"
-                                                                       Classes="xs"
-                                                                       VerticalAlignment="Center"/>
-                                                        <TextBlock Text="Connect"
-                                                                   Foreground="{Binding $parent[Button].Foreground}"
-                                                                   VerticalAlignment="Center"/>
-                                                    </StackPanel>
-                                                </Button>
-
-                                                <StackPanel Grid.Column="2" Orientation="Horizontal"
-                                                            Spacing="6">
-                                                    <Button Classes="icon-btn"
-                                                            Command="{Binding DataContext.EditRemoteProfileCommand, ElementName=Root}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip.Tip="Edit profile">
-                                                        <ic:FluentIcon Icon="Edit" Classes="sm"/>
-                                                    </Button>
-                                                    <Button Classes="icon-btn danger-hover"
-                                                            Command="{Binding DataContext.DeleteRemoteProfileCommand, ElementName=Root}"
-                                                            CommandParameter="{Binding}"
-                                                            ToolTip.Tip="Delete profile">
-                                                        <ic:FluentIcon Icon="Delete" Classes="sm"/>
-                                                    </Button>
-                                                </StackPanel>
-                                            </Grid>
-                                        </Grid>
-                                    </Border>
-                                </DataTemplate>
-                            </ItemsControl.ItemTemplate>
-                        </ItemsControl>
-                    </ScrollViewer>
-
-                    <Border x:Name="RemoteDropIndicator"
-                            IsVisible="False"
-                            IsHitTestVisible="False"
-                            HorizontalAlignment="Left"
-                            VerticalAlignment="Top"
-                            Width="3"
-                            CornerRadius="2"
-                            Background="{DynamicResource AccentBrush}"
-                            BoxShadow="0 0 8 0 #556564DB"/>
+                <!-- Column header of the List layout: the same columns and insets as RemoteRowTemplate (14 + 1 px border). -->
+                <Grid Grid.Row="1" Classes="list-header" ColumnDefinitions="14,*,88,180,130,180" Margin="15,0,15,6">
+                    <Grid.IsVisible>
+                        <MultiBinding Converter="{x:Static BoolConverters.And}">
+                            <Binding Path="IsListView"/>
+                            <Binding Path="HasRemoteCategoryProfiles"/>
+                        </MultiBinding>
+                    </Grid.IsVisible>
+                    <TextBlock Grid.Column="1" Text="PROFILE" Margin="39,0,0,0"/>
+                    <TextBlock Grid.Column="2" Text="OS"/>
+                    <TextBlock Grid.Column="3" Text="USER"/>
+                    <TextBlock Grid.Column="4" Text="PASSWORD"/>
                 </Grid>
 
-                <StackPanel Grid.Row="1"
+                <Grid Grid.Row="2" RowDefinitions="*" ClipToBounds="True">
+                    <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                  IsVisible="{Binding HasRemoteCategoryProfiles}">
+                        <ItemsControl Classes="items" Classes.list="{Binding IsListView}"
+                                      ItemsSource="{Binding RemoteCategoryProfiles}"
+                                      Margin="0,0,0,12"/>
+                    </ScrollViewer>
+
+                    <Border x:Name="RemoteDropIndicator" Classes="drop-indicator" IsVisible="False"/>
+                </Grid>
+
+                <StackPanel Grid.Row="2"
                             IsVisible="{Binding HasRemoteProfiles, Converter={StaticResource InverseBoolConverter}}"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Spacing="8" MaxWidth="380">
@@ -341,7 +451,7 @@
                     </Button>
                 </StackPanel>
 
-                <StackPanel Grid.Row="1"
+                <StackPanel Grid.Row="2"
                             IsVisible="{Binding ShowRemoteCategoryEmpty}"
                             HorizontalAlignment="Center" VerticalAlignment="Center"
                             Spacing="6">

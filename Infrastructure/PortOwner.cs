@@ -50,6 +50,25 @@ public static partial class PortOwner
     public static int? FindProcessId(int port)
         => GetListeningPorts().TryGetValue(port, out int pid) ? pid : null;
 
+    /// <summary>
+    /// Whether any TCP socket listens on <paramref name="port"/>, where that can be read in-process in a fraction of a
+    /// millisecond (the Windows listener table). Null when it cannot: on other hosts, or when a table could not be
+    /// read; the caller then has to find out by connecting.
+    /// </summary>
+    public static bool? IsListening(int port)
+    {
+        if (!OperatingSystem.IsWindows()) return null;
+        try
+        {
+            return WindowsTcpTable.HasListener(port);
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[PortOwner] {ex.Message}");
+            return null;
+        }
+    }
+
     /// <summary>"name (PID 123)" of whatever listens on the port, for messages.</summary>
     public static string Describe(int port)
     {
@@ -67,14 +86,32 @@ public static partial class PortOwner
         }
     }
 
-    /// <summary>The <c>netstat</c> (Windows fallback) or <c>ss</c> (Linux) path.</summary>
+    /// <summary>
+    /// The <c>netstat</c> (Windows fallback) or <c>ss</c> (Linux) path. On Linux a host without <c>ss</c> (a minimal install
+    /// without iproute2) is read from <c>/proc</c> instead, so the owner of a port is still found.
+    /// </summary>
     private static Dictionary<int, int> ParseCommandOutput()
     {
         var map = new Dictionary<int, int>();
         bool windows = OperatingSystem.IsWindows();
-        string output = windows
-            ? RunAndCapture("netstat", "-ano")
-            : RunAndCapture("ss", "-tlnp");
+        string output;
+        if (windows)
+        {
+            output = RunAndCapture("netstat", "-ano");
+        }
+        else
+        {
+            try
+            {
+                output = RunAndCapture("ss", "-tlnp");
+            }
+            catch (System.ComponentModel.Win32Exception ex)
+            {
+                // "No such file or directory": ss is not installed.
+                Debug.WriteLine($"[PortOwner] ss cannot be started ({ex.Message}), reading /proc");
+                return LinuxProcNet.ReadListeners();
+            }
+        }
         var regex = windows ? WindowsListenerRegex() : UnixListenerRegex();
 
         foreach (string raw in output.Split('\n'))
@@ -120,6 +157,90 @@ public static partial class PortOwner
     }
 
     /// <summary>
+    /// <c>/proc/net/tcp</c> + <c>/proc/net/tcp6</c> list the listening sockets with their inode; the process that owns a socket
+    /// is the one with a <c>socket:[inode]</c> link in <c>/proc/&lt;pid&gt;/fd</c>. Only processes of the same user can be looked
+    /// into, which is every service this tool starts (and what <c>ss -p</c> shows without root too).
+    /// </summary>
+    private static class LinuxProcNet
+    {
+        public static Dictionary<int, int> ReadListeners()
+        {
+            var map = new Dictionary<int, int>();
+
+            var wanted = new List<(int Port, long Inode)>();
+            foreach (string table in new[] { "/proc/net/tcp", "/proc/net/tcp6" })
+            {
+                try
+                {
+                    wanted.AddRange(ParseProcNetTcp(File.ReadLines(table)));
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    Debug.WriteLine($"[PortOwner] {table}: {ex.Message}");
+                }
+            }
+            if (wanted.Count == 0) return map;
+
+            // inode -> first port listening on it (a socket listens on one port)
+            var ports = new Dictionary<long, int>();
+            foreach (var (port, inode) in wanted)
+                ports.TryAdd(inode, port);
+
+            int distinctPorts = wanted.Select(w => w.Port).Distinct().Count();
+            foreach (string processDirectory in Directory.EnumerateDirectories("/proc"))
+            {
+                if (!int.TryParse(Path.GetFileName(processDirectory), out int pid) || pid <= 0) continue;
+                try
+                {
+                    foreach (string fd in Directory.EnumerateFileSystemEntries(Path.Combine(processDirectory, "fd")))
+                    {
+                        if (ParseSocketInode(new FileInfo(fd).LinkTarget) is long inode && ports.TryGetValue(inode, out int port))
+                            map.TryAdd(port, pid);
+                    }
+                }
+                catch (Exception ex) when (ex is IOException or UnauthorizedAccessException)
+                {
+                    // Another user's process, or one that exited while it was being read.
+                }
+                if (map.Count >= distinctPorts) break; // every listening port has its owner
+            }
+            return map;
+        }
+    }
+
+    /// <summary>
+    /// Listening sockets of a <c>/proc/net/tcp</c> / <c>tcp6</c> table: "sl local_address rem_address st tx:rx tr:when retrnsmt
+    /// uid timeout inode ...", with <c>st</c> = <c>0A</c> for LISTEN and the port as the hex after the last ':' of the local address.
+    /// </summary>
+    internal static List<(int Port, long Inode)> ParseProcNetTcp(IEnumerable<string> lines)
+    {
+        var result = new List<(int, long)>();
+        foreach (string line in lines)
+        {
+            string[] f = line.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+            if (f.Length < 10 || f[3] != "0A") continue;
+
+            int colon = f[1].LastIndexOf(':');
+            if (colon < 0
+                || !int.TryParse(f[1][(colon + 1)..], System.Globalization.NumberStyles.HexNumber, null, out int port)
+                || !long.TryParse(f[9], out long inode)
+                || inode <= 0)
+                continue;
+            result.Add((port, inode));
+        }
+        return result;
+    }
+
+    /// <summary>The inode of a "socket:[12345]" link target, or null for any other target.</summary>
+    internal static long? ParseSocketInode(string? linkTarget)
+    {
+        const string prefix = "socket:[";
+        if (linkTarget is null || !linkTarget.StartsWith(prefix, StringComparison.Ordinal) || !linkTarget.EndsWith(']'))
+            return null;
+        return long.TryParse(linkTarget.AsSpan(prefix.Length, linkTarget.Length - prefix.Length - 1), out long inode) ? inode : null;
+    }
+
+    /// <summary>
     /// The Windows listener table (<c>TCP_TABLE_OWNER_PID_LISTENER</c>), IPv4 then IPv6, which is the order
     /// <c>netstat</c> prints them in, so with <see cref="Dictionary{TKey,TValue}.TryAdd"/> the first owner of a
     /// port wins exactly as it did when the output was parsed.
@@ -150,15 +271,42 @@ public static partial class PortOwner
         public static Dictionary<int, int>? ReadListeners()
         {
             var map = new Dictionary<int, int>();
-            if (!Append(map, AfInet, V4RowSize, V4PortOffset, V4PidOffset))
+            void Add(int port, int pid)
+            {
+                if (pid > 0)
+                    map.TryAdd(port, pid);
+            }
+
+            if (!Read(AfInet, V4RowSize, V4PortOffset, V4PidOffset, Add))
                 return null;
 
             // A host with IPv6 turned off may refuse the IPv6 table; the IPv4 listeners are still complete.
-            Append(map, AfInet6, V6RowSize, V6PortOffset, V6PidOffset);
+            Read(AfInet6, V6RowSize, V6PortOffset, V6PidOffset, Add);
             return map;
         }
 
-        private static bool Append(Dictionary<int, int> map, int family, int rowSize, int portOffset, int pidOffset)
+        /// <summary>
+        /// Whether a socket of either family listens on the port; null when one of the two tables could not be read.
+        /// Stricter than <see cref="ReadListeners"/> on purpose: "nobody listens" is only said when both tables were
+        /// seen, because the caller skips its connect probe on that answer.
+        /// </summary>
+        public static bool? HasListener(int port)
+        {
+            bool found = false;
+            void Check(int rowPort, int pid)
+            {
+                if (rowPort == port)
+                    found = true;
+            }
+
+            if (!Read(AfInet, V4RowSize, V4PortOffset, V4PidOffset, Check)) return null;
+            if (found) return true;
+            if (!Read(AfInet6, V6RowSize, V6PortOffset, V6PidOffset, Check)) return null;
+            return found;
+        }
+
+        /// <summary>Calls <paramref name="row"/> with the port and owning PID of every row of one family's table.</summary>
+        private static bool Read(int family, int rowSize, int portOffset, int pidOffset, Action<int, int> row)
         {
             IntPtr buffer = IntPtr.Zero;
             try
@@ -190,8 +338,7 @@ public static partial class PortOwner
                     int rawPort = Marshal.ReadInt32(buffer, rowStart + portOffset);
                     int pid = Marshal.ReadInt32(buffer, rowStart + pidOffset);
                     int port = BinaryPrimitives.ReverseEndianness((ushort)(rawPort & 0xFFFF));
-                    if (pid > 0)
-                        map.TryAdd(port, pid);
+                    row(port, pid);
                 }
                 return true;
             }

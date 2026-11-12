@@ -6,6 +6,22 @@
     <Style Selector="Window.dialog">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
     </Style>
+    <!-- A group of fields inside a dialog window (the sections of the module picker). The window is CardBackground, so a
+         section is drawn by its outline only. -->
+    <Style Selector="Border.dialog-section">
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="14,12"/>
+    </Style>
+    <!-- The button bar along the bottom of a dialog window: one step darker than the window, a line above it. -->
+    <Style Selector="Border.dialog-footer">
+        <Setter Property="Background" Value="{DynamicResource SidebarBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="0,1,0,0"/>
+        <Setter Property="Padding" Value="24,14"/>
+    </Style>
+
     <Style Selector="Border.dialog-icon">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
     </Style>

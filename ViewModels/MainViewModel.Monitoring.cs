@@ -80,28 +80,41 @@ public partial class MainViewModel
         catch (Exception ex) { Debug.WriteLine($"[Monitor] Start failed: {ex.Message}"); }
     }
 
+    /// <summary>One process tree to measure: a running service and the process it is monitored on.</summary>
+    private readonly record struct MetricsTarget(Microservice Service, int ProcessId);
+
+    /// <summary>What <see cref="ReadMetrics"/> read for one <see cref="MetricsTarget"/> (the root first in <c>Tree</c>).</summary>
+    private readonly record struct ServiceReading(
+        Microservice Service, int ProcessId, ProcessUsage.Status Status, List<(int Pid, ProcessUsage.Sample Sample)> Tree);
+
+    /// <summary>The raw readings of one monitor tick.</summary>
+    private sealed record MetricsReading(
+        long Timestamp, long CreationClock, List<ServiceReading> Services, bool HasSelf, ProcessUsage.Sample Self);
+
+    // UI thread only. While a reading is in flight the next tick waits for it instead of starting a second one.
+    private bool _metricsReadingInFlight;
+    private bool _monitoringStopped;
+
     /// <summary>
     /// Every 2 s: CPU and RAM of each running service, measured on its process (the port listener, i.e. the real app,
     /// not the dotnet run / dotnet watch host) plus every process it started. CPU is the share of all logical processors
     /// over the interval, from two readings of the processes' user + kernel time; RAM is the private working set (Task
     /// Manager's "Memory" column). The totals add the services up; this tool's own usage is only shown in the tooltips.
+    /// <para>
+    /// A tick has three steps. On the UI thread it notes which process each running service is measured on. Those
+    /// processes are read on a thread-pool thread (<see cref="ReadMetrics"/>): the snapshot of every process's parent
+    /// alone takes about 25 ms, which used to stall the UI every 2 s. The figures are applied back on the UI thread
+    /// (<see cref="ApplyMetrics"/>), skipping a service that stopped or changed process in between.
+    /// </para>
     /// </summary>
     private void UpdateServiceMetrics(object? sender, EventArgs e)
     {
         try
         {
-            long now = Stopwatch.GetTimestamp();
-            long creationClockNow = ProcessUsage.CreationClockNow();
+            if (_metricsReadingInFlight || _monitoringStopped) return;
 
-            var running = Services.Where(s => s.IsRunning).ToList();
-            var children = running.Count > 0 ? ProcessUsage.SnapshotChildren() : [];
-            var measured = new HashSet<int>();
-            var tree = new List<(int Pid, ProcessUsage.Sample Sample)>();
-            double totalCpu = 0;
-            long totalRamBytes = 0;
-            int measuredServices = 0;
-
-            foreach (var service in running)
+            var targets = new List<MetricsTarget>();
+            foreach (var service in Services.Where(s => s.IsRunning).ToList())
             {
                 // ProcessId is only set when "Expose Process ID" is on (or the service was detected already running),
                 // so fall back to the port listener resolved for monitoring.
@@ -112,9 +125,78 @@ public partial class MainViewModel
                     QueueMetricsProcessIdLookup(service);
                     continue;
                 }
+                targets.Add(new MetricsTarget(service, pid));
+            }
 
-                tree.Clear();
-                var status = ProcessUsage.SampleTree(pid, children, tree);
+            if (targets.Count == 0)
+            {
+                // No process tree to walk: reading this tool alone takes microseconds, so it stays on this thread.
+                ApplyMetrics(ReadMetrics(targets));
+                return;
+            }
+
+            _metricsReadingInFlight = true;
+            _ = ReadAndApplyMetricsAsync(targets);
+        }
+        catch (Exception ex) { Debug.WriteLine($"[Monitor] UpdateMetrics: {ex.Message}"); }
+    }
+
+    private async Task ReadAndApplyMetricsAsync(List<MetricsTarget> targets)
+    {
+        try
+        {
+            var reading = await Task.Run(() => ReadMetrics(targets));
+            if (!_monitoringStopped)
+                ApplyMetrics(reading);
+        }
+        catch (Exception ex) { Debug.WriteLine($"[Monitor] UpdateMetrics: {ex.Message}"); }
+        finally
+        {
+            _metricsReadingInFlight = false;
+        }
+    }
+
+    /// <summary>
+    /// Reads the processes of one tick. It touches no view-model state (the services are only carried along to
+    /// <see cref="ApplyMetrics"/>), so it can run on any thread.
+    /// </summary>
+    private static MetricsReading ReadMetrics(List<MetricsTarget> targets)
+    {
+        long now = Stopwatch.GetTimestamp();
+        long creationClockNow = ProcessUsage.CreationClockNow();
+
+        var children = targets.Count > 0 ? ProcessUsage.SnapshotChildren() : [];
+        var services = new List<ServiceReading>(targets.Count);
+        foreach (var (service, pid) in targets)
+        {
+            var tree = new List<(int Pid, ProcessUsage.Sample Sample)>();
+            var status = ProcessUsage.SampleTree(pid, children, tree);
+            services.Add(new ServiceReading(service, pid, status, tree));
+        }
+
+        // This tool, for the tooltips only.
+        bool hasSelf = ProcessUsage.TrySample(Environment.ProcessId, out var self) == ProcessUsage.Status.Ok;
+        return new MetricsReading(now, creationClockNow, services, hasSelf, self);
+    }
+
+    /// <summary>Puts the readings of one tick on the services and the totals. UI thread only.</summary>
+    private void ApplyMetrics(MetricsReading reading)
+    {
+        try
+        {
+            long now = reading.Timestamp;
+            var measured = new HashSet<int>();
+            double totalCpu = 0;
+            long totalRamBytes = 0;
+            int measuredServices = 0;
+
+            foreach (var (service, pid, status, tree) in reading.Services)
+            {
+                // While the processes were being read the service stopped, or its process was replaced (a hot-reload
+                // restart, a listener lookup that just answered): this is a reading of a process it is no longer
+                // measured on, and the next tick reads the right one.
+                if (!service.IsRunning || MonitoredProcessId(service) != pid) continue;
+
                 if (status == ProcessUsage.Status.NotFound)
                 {
                     service.HasCpuSample = false;
@@ -168,17 +250,17 @@ public partial class MainViewModel
             int self = Environment.ProcessId;
             double? selfCpu = null;
             long selfRamBytes = 0;
-            if (ProcessUsage.TrySample(self, out var selfSample) == ProcessUsage.Status.Ok)
+            if (reading.HasSelf)
             {
                 measured.Add(self);
-                selfCpu = CpuShare(self, selfSample, now);
-                selfRamBytes = selfSample.PrivateBytes;
+                selfCpu = CpuShare(self, reading.Self, now);
+                selfRamBytes = reading.Self.PrivateBytes;
             }
 
             foreach (int gone in _cpuBaselines.Keys.Where(k => !measured.Contains(k)).ToList())
                 _cpuBaselines.Remove(gone);
             _lastTickTimestamp = now;
-            _lastTickCreationClock = creationClockNow;
+            _lastTickCreationClock = reading.CreationClock;
 
             CpuUsage = Math.Round(Math.Min(100, totalCpu), 1);
             RamUsage = Math.Round(totalRamBytes / BytesPerMb, 1);

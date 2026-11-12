@@ -1,4 +1,6 @@
+using PathwayDevTool.Infrastructure;
 using PathwayDevTool.Models;
+using PathwayDevTool.Services.Frontend;
 using System.IO;
 using System.Text.Json;
 
@@ -18,12 +20,26 @@ public class FrontendDetector
 
         // Define specific FE project paths: Web Staff / Inmate / External keep their app in NewApp, WebConfig (a Vue app
         // that builds into its own wwwroot/dist, which the backend only serves) keeps it in App.
+        // Shared = the modules that are not a page of their own but are built to be embedded in the .cshtml pages; the
+        // module picker lists them in their own section, beside common-lib. Display only.
+        // Environments = the clients the app can be built for (the Environment column), in the order of its list. The three
+        // Web apps read VITE_CLIENT_NAME; Luxembourg exists for Inmate only and also switches its legacy build on.
+        string[] none = [];
+        FrontendEnvironment[] clients = [FrontendEnvironment.Zurich, FrontendEnvironment.Grau, FrontendEnvironment.None];
+        FrontendEnvironment[] inmateClients =
+            [FrontendEnvironment.Zurich, FrontendEnvironment.Grau, FrontendEnvironment.Luxembourg, FrontendEnvironment.None];
+        FrontendEnvironment[] noClients = [];
         var fePaths = new[]
         {
-            new { Path = Path.Combine(rootPath, "src", "Web", "Staff"), App = "NewApp", Name = "Web Staff" },
-            new { Path = Path.Combine(rootPath, "src", "Web", "Inmate"), App = "NewApp", Name = "Web Inmate" },
-            new { Path = Path.Combine(rootPath, "src", "Web", "External", "Web.External"), App = "NewApp", Name = "Web External" },
-            new { Path = Path.Combine(rootPath, "src", "WebConfig", "WebConfig"), App = "App", Name = "WebConfig" }
+            new { Path = PathCase.Combine(rootPath, "src", "Web", "Staff"), App = "NewApp", Name = "Web Staff",
+                  Shared = new[] { "groups", "select-current-locations", "select-language", "user" }, Environments = clients },
+            new { Path = PathCase.Combine(rootPath, "src", "Web", "Inmate"), App = "NewApp", Name = "Web Inmate",
+                  Shared = new[] { "complaints-status-filter", "file-viewer", "news-category-filter", "requests-status-filter" },
+                  Environments = inmateClients },
+            new { Path = PathCase.Combine(rootPath, "src", "Web", "External", "Web.External"), App = "NewApp", Name = "Web External",
+                  Shared = none, Environments = clients },
+            new { Path = PathCase.Combine(rootPath, "src", "WebConfig", "WebConfig"), App = "App", Name = "WebConfig",
+                  Shared = none, Environments = noClients }
         };
 
         System.Diagnostics.Debug.WriteLine($"[FrontendDetector] Starting detection in: {rootPath}");
@@ -51,7 +67,7 @@ public class FrontendDetector
                 System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ✓ Found {feProject.Name} folder");
 
                 // Look for the app folder (NewApp, or App for WebConfig) inside
-                var newAppPath = Path.Combine(feProject.Path, feProject.App);
+                var newAppPath = PathCase.Combine(feProject.Path, feProject.App);
                 if (!Directory.Exists(newAppPath))
                 {
                     System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ❌ {feProject.App} folder not found in: {feProject.Path}");
@@ -79,9 +95,12 @@ public class FrontendDetector
                 
                 // Check if it has build script
                 bool hasBuildScript = false;
+                string? buildScript = null;
                 if (jsonDoc.RootElement.TryGetProperty("scripts", out var scriptsElement))
                 {
-                    hasBuildScript = scriptsElement.TryGetProperty("build", out _);
+                    hasBuildScript = scriptsElement.TryGetProperty("build", out var buildElement);
+                    if (hasBuildScript && buildElement.ValueKind == JsonValueKind.String)
+                        buildScript = buildElement.GetString();
                     
                     if (!hasBuildScript)
                     {
@@ -107,12 +126,27 @@ public class FrontendDetector
 
                 System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ✓ Found build script");
 
-                projects.Add(new FrontendProject
+                var project = new FrontendProject
                 {
                     Name = feProject.Name,
                     ProjectPath = newAppPath, // the app folder is where the build commands run
-                    BuildStatus = "Ready"
-                });
+                    BuildStatus = "Ready",
+                    // Web Staff builds its shared library (src/common) before the modules: build:common-lib.
+                    HasCommonLib = feProject.Name.Contains("Staff", StringComparison.OrdinalIgnoreCase)
+                };
+
+                // Modules that can be built one by one (none for a single-entry app such as WebConfig).
+                if (ViteModuleBuild.Detect(newAppPath, buildScript) is { } support)
+                {
+                    project.ViteConfigFile = support.ConfigFile;
+                    project.HasFixedChunkNames = support.HasFixedChunkNames;
+                    project.SetModules(support.Modules, feProject.Shared);
+                }
+
+                project.SetEnvironments(feProject.Environments);
+                project.ScriptSetVariables = NpmScript.CmdSetVariables(buildScript);
+
+                projects.Add(project);
 
                 System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ✅ Successfully added: {feProject.Name}");
             }

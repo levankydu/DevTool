@@ -21,8 +21,8 @@
     <!-- ===== List cards (services, remote servers, frontends) =====
          .tinted: a wash of color from the top-left corner (Colors.axaml CardTint*); service cards add their group.
          .hover-lift: on hover the card rises 3 px, its shadow deepens and its border brightens (180 ms, ease-out).
-         .dragging (set in code while a remote card is dragged): no transform transition, so the card follows the
-         pointer without lag. The selectors carry .card.inner so they outrank its "BoxShadow none". -->
+         .dragging (set in code by Views/ReorderDrag.cs while a card is dragged): no transform transition, so the card
+         follows the pointer without lag. The selectors carry .card.inner so they outrank its "BoxShadow none". -->
     <Style Selector="Border.card.inner.tinted">
         <Setter Property="Background" Value="{DynamicResource CardTintBrush}"/>
     </Style>
@@ -58,6 +58,18 @@
                 <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
             </Transitions>
         </Setter>
+    </Style>
+
+    <!-- The bar that shows where a dragged card or row would land (Views/ReorderDrag.cs places it; one per list page, in the
+         same Grid as the page's ScrollViewer). Its glow is the accent as a literal color because BoxShadow cannot take a brush. -->
+    <Style Selector="Border.drop-indicator">
+        <Setter Property="IsHitTestVisible" Value="False"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Top"/>
+        <Setter Property="Width" Value="3"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="BoxShadow" Value="0 0 8 0 #556564DB"/>
     </Style>
 
     <!-- Icon tile and group pill of a service card: the accent for Service, the group hue otherwise. -->
@@ -165,6 +177,99 @@
     </Style>
     <Style Selector="StackPanel.card-stat.idle">
         <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+
+    <!-- ===== List rows (the List layout of Services, Frontend and Remote servers) =====
+         One item per line instead of a card. Deliberately NOT .tinted / .hover-lift / .service: no shadow, no lift (nothing
+         to clip at the edge of the list), only a brighter fill and border on hover. The state of an item is carried by
+         the 3 px stripe at the left edge (Border.row-stripe), not by the border. The selectors carry .card.inner so
+         they outrank its "BoxShadow none". -->
+    <Style Selector="Border.card.inner.row">
+        <Setter Property="MinHeight" Value="52"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.card.inner.row:pointerover">
+        <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
+    </Style>
+
+    <!-- State stripe. Resting color is a real brush (StrokeSubtle), never Transparent: BrushTransition would pass through a
+         light gray on its way to the state color (see ControlFillClearBrush). Later rules win, so the order is the
+         priority: in-collection < starting / building < running / success < failed. -->
+    <Style Selector="Border.row-stripe">
+        <Setter Property="Width" Value="3"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="Background" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="Transitions">
+            <Transitions>
+                <BrushTransition Property="Background" Duration="0:0:0.18"/>
+            </Transitions>
+        </Setter>
+    </Style>
+    <Style Selector="Border.row-stripe.collection">
+        <Setter Property="Background" Value="{DynamicResource AccentStrokeBrush}"/>
+    </Style>
+    <Style Selector="Border.row-stripe.starting">
+        <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+    </Style>
+    <Style Selector="Border.row-stripe.building">
+        <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
+    </Style>
+    <Style Selector="Border.row-stripe.running">
+        <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+    </Style>
+    <Style Selector="Border.row-stripe.success">
+        <Setter Property="Background" Value="{DynamicResource SuccessBrush}"/>
+    </Style>
+    <Style Selector="Border.row-stripe.failed">
+        <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
+    <!-- A boxed note inside a card or a popup; "warning" for something the user should know before acting. -->
+    <Style Selector="Border.notice">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="6"/>
+        <Setter Property="Padding" Value="10,8"/>
+    </Style>
+    <Style Selector="Border.notice.warning">
+        <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningStrokeBrush}"/>
+    </Style>
+
+    <!-- Column header above a list (the column names of the rows). Same insets as a row, so the names sit over the values. -->
+    <Style Selector="Grid.list-header TextBlock">
+        <Setter Property="FontSize" Value="10"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="LetterSpacing" Value="0.8"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+        <Setter Property="TextTrimming" Value="CharacterEllipsis"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+
+    <!-- Miniature of a layout, drawn with borders, for the Item layout tiles in Settings. -->
+    <Style Selector="Border.wire-card">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="3"/>
+    </Style>
+    <Style Selector="Border.wire-dot">
+        <Setter Property="Width" Value="7"/>
+        <Setter Property="Height" Value="7"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="Background" Value="{DynamicResource AccentBrush}"/>
+    </Style>
+    <Style Selector="Border.wire-line">
+        <Setter Property="Height" Value="3"/>
+        <Setter Property="CornerRadius" Value="2"/>
+        <Setter Property="Background" Value="{DynamicResource StrokeStrongBrush}"/>
     </Style>
 
     <Style Selector="Border.badge">

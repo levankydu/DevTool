@@ -102,8 +102,7 @@ public static class LogTerminal
         if (exe is null)
         {
             throw new InvalidOperationException(
-                "No terminal emulator found (looked for x-terminal-emulator, gnome-terminal, konsole, xfce4-terminal, "
-                + $"mate-terminal, tilix, xterm, alacritty, kitty).\n\nLog file: {logPath}");
+                $"No terminal emulator found (looked for {TerminalTools.SupportedTerminals}).\n\nLog file: {logPath}");
         }
 
         // Same idea as the PowerShell script: start at the last run header (searched in the final lines), then follow.
@@ -115,11 +114,6 @@ public static class LogTerminal
             + "if [ -n \"$last\" ]; then n=$((total - last + 1)); else n=$total; fi; "
             + "exec tail -n \"$n\" -F \"$f\"";
 
-        var startInfo = new ProcessStartInfo { FileName = exe, UseShellExecute = false };
-        foreach (string token in prefix.Split(' ', StringSplitOptions.RemoveEmptyEntries))
-            startInfo.ArgumentList.Add(token);
-        foreach (string token in new[] { "sh", "-c", script, "sh", logPath })
-            startInfo.ArgumentList.Add(token);
-        return startInfo;
+        return TerminalTools.StartInfoFor(exe, prefix, ["sh", "-c", script, "sh", logPath]);
     }
 }

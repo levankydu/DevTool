@@ -73,17 +73,15 @@ public partial class MainViewModel
                 || (svc.Name?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false)
                 || (svc.ProjectPath?.Contains(term, StringComparison.OrdinalIgnoreCase) ?? false);
 
-            var visible = Services
-                .Where(Matches)
-                .OrderByDescending(s => s.IsInCollection)
-                .ThenBy(s => s.Name)
-                .ToList();
+            var visible = Services.Where(Matches).OrderBy(s => s.Name).ToList();
 
             // Every service has one card, running or not, so a card never leaves the page when its state changes.
+            // Each section is A→Z until the user drags a card in it (ApplyOrder), then it follows the saved order, and
+            // a service that is not in that order (new, or just moved into the section) comes after the listed ones.
             // The two sections are synced, not rebuilt: clearing them would reset the page's scroll position every
             // time a service starts, stops or is added to the collection.
-            SyncList(ShownCollectionServices, [.. visible.Where(s => s.IsInCollection)]);
-            SyncList(ShownOtherServices, [.. visible.Where(s => !s.IsInCollection)]);
+            SyncList(ShownCollectionServices, ApplyOrder(visible.Where(s => s.IsInCollection), _itemOrder.Collection, s => s.Name));
+            SyncList(ShownOtherServices, ApplyOrder(visible.Where(s => !s.IsInCollection), _itemOrder.Others, s => s.Name));
 
             _shownRunningCount = visible.Count(s => s.IsRunning);
             _shownStoppedCount = visible.Count - _shownRunningCount;
@@ -227,7 +225,14 @@ public partial class MainViewModel
         {
             Services.Clear();
 
-            var detected = await Task.Run(() => _detector.Detect(SolutionPath!));
+            var detected = await Task.Run(() =>
+            {
+                var groups = _detector.Detect(SolutionPath!);
+                // Read every launchSettings.json here, off the UI thread: the loop below then finds the ports cached.
+                foreach (var project in groups.SelectMany(g => g.Projects ?? []))
+                    ProcessManager.GetPortFromLaunchSettings(project.ProjectPath);
+                return groups;
+            });
             var allServices = detected.SelectMany(g => g.Projects ?? []).ToList();
             foreach (var svc in allServices)
             {
@@ -259,12 +264,14 @@ public partial class MainViewModel
 
             var frontendProjects = await Task.Run(() => FrontendDetector.DetectFrontendProjects(SolutionPath!));
             FrontendProjects.Clear();
-            foreach (var fp in frontendProjects)
+            // Detection order until the user drags a card; a project that is not in the saved order comes last.
+            foreach (var fp in ApplyOrder(frontendProjects, _itemOrder.Frontend, p => p.Name))
             {
                 fp.RelativeProjectPath = SolutionPath is { Length: > 0 } root
                                          && !string.IsNullOrEmpty(fp.ProjectPath)
                     ? Path.GetRelativePath(root, fp.ProjectPath)
                     : fp.ProjectPath;
+                RestoreModuleChoice(fp);
                 FrontendProjects.Add(fp);
                 SetupFileWatcher(fp);
             }
@@ -427,6 +434,8 @@ public partial class MainViewModel
         _processManager.StopAll(Services);
         _processManager.CloseLogs();
         _systemTimer?.Stop();
+        // A reading still on its way back from the thread pool must not be applied to a view model that is closing.
+        _monitoringStopped = true;
 
         foreach (var p in FrontendProjects)
             try { p.FileWatcher?.Dispose(); } catch { }
@@ -474,11 +483,28 @@ public partial class MainViewModel
                 "ConnectionStrings:DefaultConnection not found in appsettings.Development.json or appsettings.json.");
 
         await using var conn = new SqlConnection(connectionString);
-        await conn.OpenAsync(token);
+        try
+        {
+            await conn.OpenAsync(token);
+        }
+        catch (SqlException ex) when (!OperatingSystem.IsWindows() && UsesWindowsAuthentication(connectionString))
+        {
+            // The resolver only forces Integrated Security on Windows; elsewhere it is left as written, and there it needs
+            // Kerberos. The raw error ("Cannot authenticate using Kerberos...") does not say what to change.
+            throw new InvalidOperationException(
+                ex.Message + "\n\nThis connection string uses Windows authentication (Integrated Security), which on Linux needs a "
+                + "Kerberos ticket. Put a SQL login (User ID / Password) in the project's appsettings.Development.json instead.", ex);
+        }
         await using var cmd = conn.CreateCommand();
         cmd.CommandText = "SELECT 1";
         await cmd.ExecuteScalarAsync(token);
     }
+
+    private static bool UsesWindowsAuthentication(string connectionString)
+        => System.Text.RegularExpressions.Regex.IsMatch(
+            connectionString,
+            @"Integrated Security\s*=\s*(true|sspi|yes)|Trusted_Connection\s*=\s*(true|yes)",
+            System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
     #endregion
 

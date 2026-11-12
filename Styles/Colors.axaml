@@ -77,15 +77,17 @@
                  changes, change its shadow with it (Surfaces.axaml sets both in the same style). Dark: a black shadow on
                  a near-black page is invisible (tried), hence the colored glow; green / amber use a lower alpha so they do not
                  neon. Each shadow is three layers (an inset top highlight, a tight contact shadow, the long glow) and every
-                 rest / hover pair keeps that count: the hover transition interpolates layer by layer. -->
-            <BoxShadows x:Key="CardShadow">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #99383B4A</BoxShadows>
-            <BoxShadows x:Key="CardShadowHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #383B4A</BoxShadows>
-            <BoxShadows x:Key="CardShadowAccent">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #3E3D86</BoxShadows>
-            <BoxShadows x:Key="CardShadowAccentHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #4C4BA0</BoxShadows>
-            <BoxShadows x:Key="CardShadowSuccess">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #663FCF8E</BoxShadows>
-            <BoxShadows x:Key="CardShadowSuccessHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #807EE2B0</BoxShadows>
-            <BoxShadows x:Key="CardShadowWarning">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 7 18 -2 #66F0B43C</BoxShadows>
-            <BoxShadows x:Key="CardShadowWarningHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 16 34 -4 #80F7CE72</BoxShadows>
+                 rest / hover pair keeps that count: the hover transition interpolates layer by layer. The glow is cut off hard
+                 at the edge of the card's slot in its list (the card's Margin: 14,8,14,20), so its reach must stay inside
+                 that margin: rest 0 5 14 -3 and hover 0 8 20 -4 end within it. Grow the glow only together with the Margin. -->
+            <BoxShadows x:Key="CardShadow">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 5 14 -3 #99383B4A</BoxShadows>
+            <BoxShadows x:Key="CardShadowHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 8 20 -4 #383B4A</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccent">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 5 14 -3 #3E3D86</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccentHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 8 20 -4 #4C4BA0</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccess">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 5 14 -3 #663FCF8E</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccessHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 8 20 -4 #807EE2B0</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarning">inset 0 1 0 0 #0FFFFFFF, 0 1 2 0 #8C000000, 0 5 14 -3 #66F0B43C</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarningHover">inset 0 1 0 0 #1AFFFFFF, 0 2 4 0 #8C000000, 0 8 20 -4 #80F7CE72</BoxShadows>
 
             <!-- Card colors. Every list card gets a soft wash of a hue from its top-left corner into the card color;
                  service cards take their group's hue (Service = the accent, Core = sky, Gateway = purple, Realtime =
@@ -173,14 +175,14 @@
 
             <!-- List-card shadows (see the Dark dictionary): the long glow is the card's border color again, with a soft navy
                  contact shadow and a white line along the top edge. -->
-            <BoxShadows x:Key="CardShadow">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #B3C6CAD8</BoxShadows>
-            <BoxShadows x:Key="CardShadowHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #C6CAD8</BoxShadows>
-            <BoxShadows x:Key="CardShadowAccent">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #C5C4F3</BoxShadows>
-            <BoxShadows x:Key="CardShadowAccentHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #ABAAEC</BoxShadows>
-            <BoxShadows x:Key="CardShadowSuccess">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #591A9F5B</BoxShadows>
-            <BoxShadows x:Key="CardShadowSuccessHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #6613774A</BoxShadows>
-            <BoxShadows x:Key="CardShadowWarning">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 7 18 -2 #59D98E04</BoxShadows>
-            <BoxShadows x:Key="CardShadowWarningHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 16 34 -4 #668A5A00</BoxShadows>
+            <BoxShadows x:Key="CardShadow">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 5 14 -3 #B3C6CAD8</BoxShadows>
+            <BoxShadows x:Key="CardShadowHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 8 20 -4 #C6CAD8</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccent">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 5 14 -3 #C5C4F3</BoxShadows>
+            <BoxShadows x:Key="CardShadowAccentHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 8 20 -4 #ABAAEC</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccess">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 5 14 -3 #591A9F5B</BoxShadows>
+            <BoxShadows x:Key="CardShadowSuccessHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 8 20 -4 #6613774A</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarning">inset 0 1 0 0 #CCFFFFFF, 0 1 2 0 #1F101828, 0 5 14 -3 #59D98E04</BoxShadows>
+            <BoxShadows x:Key="CardShadowWarningHover">inset 0 1 0 0 #E6FFFFFF, 0 2 4 0 #26101828, 0 8 20 -4 #668A5A00</BoxShadows>
 
             <!-- Card colors (see the Dark dictionary): a wash of the hue into white. -->
             <LinearGradientBrush x:Key="CardTintBrush" StartPoint="0%,0%" EndPoint="100%,100%">

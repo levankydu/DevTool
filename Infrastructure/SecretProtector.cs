@@ -29,9 +29,16 @@ public static class SecretProtector
         if (string.IsNullOrEmpty(stored)) return "";
         try
         {
-            if (stored.StartsWith(DpapiPrefix, StringComparison.Ordinal) && OperatingSystem.IsWindows())
-                return Encoding.UTF8.GetString(ProtectedData.Unprotect(
-                    Convert.FromBase64String(stored[DpapiPrefix.Length..]), null, DataProtectionScope.CurrentUser));
+            if (stored.StartsWith(DpapiPrefix, StringComparison.Ordinal))
+            {
+                // A DPAPI blob only opens on the Windows account that wrote it. On any other host (a profiles file copied
+                // from Windows) it must not fall through to the "legacy plain text" branch below, or the blob itself
+                // would be sent as the password.
+                return OperatingSystem.IsWindows()
+                    ? Encoding.UTF8.GetString(ProtectedData.Unprotect(
+                        Convert.FromBase64String(stored[DpapiPrefix.Length..]), null, DataProtectionScope.CurrentUser))
+                    : "";
+            }
 
             if (stored.StartsWith(PlainPrefix, StringComparison.Ordinal))
                 return Encoding.UTF8.GetString(Convert.FromBase64String(stored[PlainPrefix.Length..]));

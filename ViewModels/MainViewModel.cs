@@ -81,6 +81,7 @@ public partial class MainViewModel : ObservableObject
 
         // Assign the field (not the property) so restoring the saved state neither saves nor animates.
         isSidebarCollapsed = settings.LoadSidebarCollapsed();
+        isListView = settings.LoadListView();
 
         Services.CollectionChanged += Services_CollectionChanged;
         RemoteProfiles.CollectionChanged += RemoteProfiles_CollectionChanged;
@@ -98,9 +99,13 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            var (saveRecent, lastPath, hotReload, exposeProcessId, darkMode) = await Task.Run(() =>
-                (_settings.LoadSaveRecentPaths(), _settings.LoadLastPath(), _settings.LoadApplyHotReload(), _settings.LoadExposeProcessId(), _settings.LoadIsDarkMode()));
+            var (saveRecent, lastPath, hotReload, exposeProcessId, darkMode, itemOrder, frontendModules) = await Task.Run(() =>
+                (_settings.LoadSaveRecentPaths(), _settings.LoadLastPath(), _settings.LoadApplyHotReload(), _settings.LoadExposeProcessId(), _settings.LoadIsDarkMode(),
+                 _settings.LoadItemOrder(), _settings.LoadFrontendModules()));
 
+            // Before the first LoadServicesAsync, so the very first refresh already shows the saved order.
+            _itemOrder = itemOrder;
+            _frontendModules = frontendModules;
             SaveRecentPaths = saveRecent;
             ApplyHotReload = hotReload;
             ExposeProcessId = exposeProcessId;

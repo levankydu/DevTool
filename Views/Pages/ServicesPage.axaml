@@ -5,7 +5,7 @@
              x:Name="Root">
 
     <UserControl.Resources>
-        <!-- One service as a card, running or not, same frame as the Remote servers cards (card inner, 330 px,
+        <!-- One service as a card, running or not, same frame as the Remote servers cards (card inner, 320 px,
              15 px padding). Every row is always laid out, so the card keeps its height when the state changes.
              Commands go through Root so they reach MainViewModel from inside the template. -->
         <DataTemplate x:Key="ServiceCardTemplate">
@@ -16,7 +16,11 @@
                     Classes.core="{Binding IsCoreGroup}"
                     Classes.gateway="{Binding IsGatewayGroup}"
                     Classes.realtime="{Binding IsRealtimeGroup}"
-                    Width="330" Margin="0,4,12,8" Padding="15">
+                    Width="320" Margin="14,8,14,20" Padding="15"
+                    PointerPressed="ServiceCard_PointerPressed"
+                    PointerMoved="ServiceCard_PointerMoved"
+                    PointerReleased="ServiceCard_PointerReleased"
+                    PointerCaptureLost="ServiceCard_PointerCaptureLost">
                 <Grid RowDefinitions="Auto,Auto,Auto,Auto">
 
                     <!-- Header: icon tile, name (hover: relative folder) + start-up progress bar, group pill -->
@@ -204,55 +208,278 @@
                 </Grid>
             </Border>
         </DataTemplate>
+
+        <!-- The same service as one list row (Settings → Item layout → List). Fixed column widths, repeated by the header
+             in the page layout below, so the values line up from row to row: stripe 14 | name * | group 84 | status 116 |
+             CPU 64 | RAM 82 | PID 96 | PORT 84 | actions 214. The state is the 3 px stripe at the left edge (same priority as the
+             card border: running, starting, in the collection). No `service` / `tinted` / `hover-lift` classes on the Border:
+             those add shadows and a lift, a row has neither (see Border.card.inner.row in Styles/Surfaces.axaml).
+             The copy buttons keep the card's frame (Tag + a Panel holding copy-glyph / check-glyph), so CopyValue_Click
+             serves both layouts. The row takes the card's four pointer handlers (drag to reorder within its section). -->
+        <DataTemplate x:Key="ServiceRowTemplate">
+            <Border Classes="card inner row" Margin="14,0,14,6" ClipToBounds="True"
+                    PointerPressed="ServiceCard_PointerPressed"
+                    PointerMoved="ServiceCard_PointerMoved"
+                    PointerReleased="ServiceCard_PointerReleased"
+                    PointerCaptureLost="ServiceCard_PointerCaptureLost">
+                <Grid ColumnDefinitions="14,*,84,116,64,82,96,84,214" Margin="0,10" ClipToBounds="True">
+
+                    <Border Classes="row-stripe" Margin="8,0,0,0" HorizontalAlignment="Left"
+                            Classes.collection="{Binding IsInCollection}"
+                            Classes.starting="{Binding IsStartingUp}"
+                            Classes.running="{Binding IsStatusRunning}"/>
+
+                    <!-- Name: icon tile + name (hover: the relative folder), the start-up progress bar along the bottom -->
+                    <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,8,0">
+                        <Border Classes="group-tile" Width="30" Height="30" CornerRadius="8"
+                                Classes.core="{Binding IsCoreGroup}"
+                                Classes.gateway="{Binding IsGatewayGroup}"
+                                Classes.realtime="{Binding IsRealtimeGroup}"
+                                VerticalAlignment="Center">
+                            <ic:FluentIcon Icon="Cube" Classes="sm" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <Grid Grid.Column="1" Height="30" Margin="9,0,0,0" ClipToBounds="True">
+                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                       FontWeight="DemiBold"
+                                       VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis">
+                                <ToolTip.Tip>
+                                    <TextBlock Text="{Binding RelativeFolderPath}" FontWeight="SemiBold"/>
+                                </ToolTip.Tip>
+                            </TextBlock>
+                            <ProgressBar VerticalAlignment="Bottom" MinWidth="0"
+                                         IsVisible="{Binding IsStartingUp}"
+                                         IsIndeterminate="{Binding IsStartingUp}"
+                                         Foreground="{DynamicResource WarningBrush}"/>
+                        </Grid>
+                    </Grid>
+
+                    <Border Grid.Column="2" Classes="pill group" HorizontalAlignment="Left" Margin="0,0,8,0"
+                            ToolTip.Tip="Service group"
+                            Classes.core="{Binding IsCoreGroup}"
+                            Classes.gateway="{Binding IsGatewayGroup}"
+                            Classes.realtime="{Binding IsRealtimeGroup}">
+                        <TextBlock Text="{Binding StartGroupText}"/>
+                    </Border>
+
+                    <Grid Grid.Column="3" ColumnDefinitions="Auto,*" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Ellipse Classes="dot"
+                                 Classes.running="{Binding IsStatusRunning}"
+                                 Classes.building="{Binding IsStatusBusy}"
+                                 Classes.failed="{Binding IsStatusFailed}"
+                                 Margin="0,0,8,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding StatusText}" Classes="caption"
+                                   VerticalAlignment="Center"
+                                   TextTrimming="CharacterEllipsis"/>
+                    </Grid>
+
+                    <StackPanel Grid.Column="4" Classes="card-stat" Classes.idle="{Binding !IsRunning}"
+                                VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding CpuText}" Classes="mono" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="5" Classes="card-stat" Classes.idle="{Binding !IsRunning}"
+                                VerticalAlignment="Center" Margin="0,0,8,0">
+                        <TextBlock Text="{Binding RamText}" Classes="mono" TextTrimming="CharacterEllipsis"/>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="6" Classes="card-stat" Classes.idle="{Binding !IsRunning}"
+                                VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <TextBlock Text="{Binding ProcessIdText}" Classes="mono" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Button Classes="ghost copy-value"
+                                    Tag="pid"
+                                    IsVisible="{Binding HasProcessId}"
+                                    Click="CopyValue_Click"
+                                    AutomationProperties.Name="Copy PID"
+                                    ToolTip.Tip="Copy PID">
+                                <Panel Width="12" Height="12">
+                                    <ic:FluentIcon Icon="Copy" Classes="xs copy-glyph"/>
+                                    <ic:FluentIcon Icon="Checkmark" Classes="xs success check-glyph" IsVisible="False"/>
+                                </Panel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <StackPanel Grid.Column="7" VerticalAlignment="Center">
+                        <StackPanel Orientation="Horizontal" Spacing="2">
+                            <TextBlock Text="{Binding DisplayPort}" Classes="mono" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <Button Classes="ghost copy-value"
+                                    Tag="port"
+                                    Click="CopyValue_Click"
+                                    AutomationProperties.Name="Copy port"
+                                    ToolTip.Tip="Copy port">
+                                <Panel Width="12" Height="12">
+                                    <ic:FluentIcon Icon="Copy" Classes="xs copy-glyph"/>
+                                    <ic:FluentIcon Icon="Checkmark" Classes="xs success check-glyph" IsVisible="False"/>
+                                </Panel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
+
+                    <!-- Actions in fixed slots (Run | open in browser | collection | log): the browser button only shows while
+                         running, and its slot stays reserved so the other buttons never move. -->
+                    <Grid Grid.Column="8" ColumnDefinitions="92,6,28,6,28,6,28" Margin="8,0,0,0"
+                          HorizontalAlignment="Left" VerticalAlignment="Center">
+                        <Button Classes="action"
+                                Classes.success-subtle="{Binding IsRunAction}"
+                                Classes.warning-subtle="{Binding IsStartPending}"
+                                Classes.danger-subtle="{Binding IsStopAction}"
+                                MinWidth="92" MinHeight="30"
+                                Command="{Binding DataContext.ToggleCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding RunButtonTooltip}">
+                            <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
+                                <Panel Width="10" Height="10" VerticalAlignment="Center">
+                                    <ic:FluentIcon Icon="Play"
+                                                   IconVariant="Filled"
+                                                   Classes="xs"
+                                                   IsVisible="{Binding IsRunAction}"/>
+                                    <ic:FluentIcon Icon="Dismiss"
+                                                   Classes="xs"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding IsStartPending}"/>
+                                    <ic:FluentIcon Icon="Stop"
+                                                   IconVariant="Filled"
+                                                   Classes="xs"
+                                                   HorizontalAlignment="Center"
+                                                   VerticalAlignment="Center"
+                                                   IsVisible="{Binding IsStopAction}"/>
+                                </Panel>
+                                <TextBlock Text="{Binding RunButtonText}"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Grid.Column="2" Classes="icon-btn"
+                                IsVisible="{Binding IsRunning}"
+                                Command="{Binding DataContext.OpenWebCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="Open in browser">
+                            <ic:FluentIcon Icon="Globe" Classes="sm"/>
+                        </Button>
+
+                        <Button Grid.Column="4" Classes="icon-btn"
+                                Classes.active="{Binding IsInCollection}"
+                                Command="{Binding DataContext.ToggleCollectionCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding CollectionActionTooltip}">
+                            <Panel Width="14" Height="14">
+                                <ic:FluentIcon Icon="Add"
+                                               Classes="xs"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding !IsInCollection}"/>
+                                <ic:FluentIcon Icon="Checkmark"
+                                               Classes="xs"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"
+                                               IsVisible="{Binding IsInCollection}"/>
+                            </Panel>
+                        </Button>
+
+                        <Button Grid.Column="6" Classes="icon-btn"
+                                Command="{Binding DataContext.OpenServiceLogCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="Open the log in a terminal (keeps the last output after a crash)">
+                            <ic:FluentIcon Icon="WindowConsole" Classes="sm"/>
+                        </Button>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
     </UserControl.Resources>
 
+    <!-- Card or List, from Settings → Item layout. The ItemsControls below set neither ItemTemplate nor ItemsPanel
+         themselves: a local value would beat these styles and the layout switch would silently do nothing. The base
+         style carries the card layout, `.list` swaps in the row template and a vertical panel. The templates are declared
+         above (Resources first), because StaticResource is resolved when the styles are read. -->
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.items">
+            <Setter Property="ItemTemplate" Value="{StaticResource ServiceCardTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ItemsControl.items.list">
+            <Setter Property="ItemTemplate" Value="{StaticResource ServiceRowTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Vertical"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
     <!-- Every service of the loaded solution, running or not (the Services nav item). Shown by MainView while
-         IsServicesPage is true. The ScrollViewer sits in a single-cell Grid (never an Auto row), so it gets a bounded
-         viewport and scrolls. -->
-    <Grid ClipToBounds="True">
-        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
-                      IsVisible="{Binding HasShownServices}">
-            <StackPanel Margin="0,0,0,12">
+         IsServicesPage is true. The ScrollViewer sits in a "*" row (never an Auto row), so it gets a bounded
+         viewport and scrolls; the list's column header sits above it in an Auto row and stays put while it scrolls. -->
+    <Grid RowDefinitions="Auto,*" ClipToBounds="True">
 
-                <StackPanel IsVisible="{Binding HasShownCollection}">
-                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="2,0,0,6">
-                        <TextBlock Text="COLLECTION" Classes="section" VerticalAlignment="Center"/>
-                        <Border Grid.Column="1" Classes="badge" Margin="8,0,0,0">
-                            <TextBlock Text="{Binding ShownCollectionServices.Count}"/>
-                        </Border>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding ShownCollectionServices}"
-                                  ItemTemplate="{StaticResource ServiceCardTemplate}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
+        <!-- Column header of the List layout: the same columns and insets as ServiceRowTemplate (14 + 1 px border). -->
+        <Grid Classes="list-header" ColumnDefinitions="14,*,84,116,64,82,96,84,214" Margin="15,0,15,6">
+            <Grid.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="IsListView"/>
+                    <Binding Path="HasShownServices"/>
+                </MultiBinding>
+            </Grid.IsVisible>
+            <TextBlock Grid.Column="1" Text="SERVICE" Margin="39,0,0,0"/>
+            <TextBlock Grid.Column="2" Text="GROUP"/>
+            <TextBlock Grid.Column="3" Text="STATUS"/>
+            <TextBlock Grid.Column="4" Text="CPU"
+                       ToolTip.Tip="Share of all logical processors used by the service process and its child processes over the last 2 s"/>
+            <TextBlock Grid.Column="5" Text="RAM"
+                       ToolTip.Tip="Private working set (Task Manager's Memory column) of the service process and its child processes"/>
+            <TextBlock Grid.Column="6" Text="PID"
+                       ToolTip.Tip="Process ID of the port listener (Settings → Development → Expose Process ID)"/>
+            <TextBlock Grid.Column="7" Text="PORT"
+                       ToolTip.Tip="Port (from launchSettings.json until the service runs)"/>
+        </Grid>
+
+        <!-- The drop indicator of a drag (Views/ReorderDrag.cs) is laid over the ScrollViewer in this Grid, outside the
+             scrolled content, so it stays put while the list scrolls. A card can only be dropped inside its own section. -->
+        <Grid Grid.Row="1" ClipToBounds="True" IsVisible="{Binding HasShownServices}">
+            <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                <StackPanel Margin="0,0,0,12">
+
+                    <StackPanel IsVisible="{Binding HasShownCollection}">
+                        <Grid ColumnDefinitions="Auto,Auto,*" Margin="16,0,0,6">
+                            <TextBlock Text="COLLECTION" Classes="section" VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Classes="badge" Margin="8,0,0,0">
+                                <TextBlock Text="{Binding ShownCollectionServices.Count}"/>
+                            </Border>
+                        </Grid>
+                        <ItemsControl Classes="items" Classes.list="{Binding IsListView}"
+                                      ItemsSource="{Binding ShownCollectionServices}"/>
+                    </StackPanel>
+
+                    <StackPanel IsVisible="{Binding HasShownOthers}">
+                        <Grid ColumnDefinitions="Auto,Auto,*" Margin="16,12,0,6">
+                            <TextBlock Text="{Binding ShownOthersTitle}" Classes="section"
+                                       VerticalAlignment="Center"/>
+                            <Border Grid.Column="1" Classes="badge" Margin="8,0,0,0">
+                                <TextBlock Text="{Binding ShownOtherServices.Count}"/>
+                            </Border>
+                        </Grid>
+                        <ItemsControl Classes="items" Classes.list="{Binding IsListView}"
+                                      ItemsSource="{Binding ShownOtherServices}"/>
+                    </StackPanel>
+
                 </StackPanel>
+            </ScrollViewer>
 
-                <StackPanel IsVisible="{Binding HasShownOthers}">
-                    <Grid ColumnDefinitions="Auto,Auto,*" Margin="2,4,0,6">
-                        <TextBlock Text="{Binding ShownOthersTitle}" Classes="section"
-                                   VerticalAlignment="Center"/>
-                        <Border Grid.Column="1" Classes="badge" Margin="8,0,0,0">
-                            <TextBlock Text="{Binding ShownOtherServices.Count}"/>
-                        </Border>
-                    </Grid>
-                    <ItemsControl ItemsSource="{Binding ShownOtherServices}"
-                                  ItemTemplate="{StaticResource ServiceCardTemplate}">
-                        <ItemsControl.ItemsPanel>
-                            <ItemsPanelTemplate>
-                                <WrapPanel Orientation="Horizontal"/>
-                            </ItemsPanelTemplate>
-                        </ItemsControl.ItemsPanel>
-                    </ItemsControl>
-                </StackPanel>
+            <Border x:Name="ServicesDropIndicator" Classes="drop-indicator" IsVisible="False"/>
+        </Grid>
 
-            </StackPanel>
-        </ScrollViewer>
-
-        <StackPanel IsVisible="{Binding HasShownServices, Converter={StaticResource InverseBoolConverter}}"
+        <StackPanel Grid.Row="1"
+                    IsVisible="{Binding HasShownServices, Converter={StaticResource InverseBoolConverter}}"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Spacing="8" MaxWidth="380">
             <Border Width="52" Height="52" CornerRadius="14"

@@ -65,7 +65,8 @@ public partial class ProcessManager
             svc.IsStarting = true;
 
             int port = GetPortFromLaunchSettings(projectPath);
-            if (await IsPortOpenAsync(port, 400))
+            // Off the UI thread like the rest of the start: a collection puts a whole group through here at once.
+            if (await Task.Run(() => IsPortOpenAsync(port, 400)))
             {
                 string owner = await Task.Run(() => PortOwner.Describe(port));
                 return Failed($"Port {port} is already in use by {owner}.");
@@ -121,10 +122,14 @@ public partial class ProcessManager
                 TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously,
                 TaskScheduler.Default);
 
+            // The wait polls ten times a second per starting service, so it runs on the thread pool: it only reads
+            // the process, the token and a concurrent dictionary.
             int timeoutSeconds = hotReload ? WatchStartTimeoutSeconds : WaitForPortTimeoutSeconds;
-            Task<PortWait> portTask = WaitForPortAsync(
-                process, port, attempt.Token, timeoutSeconds,
-                buildFailed: hotReload ? () => _watchBuildFailures.ContainsKey(key) : null);
+            Func<bool>? buildFailed = hotReload ? () => _watchBuildFailures.ContainsKey(key) : null;
+            // Read the token here: by the time a busy thread pool runs the delegate, `attempt` may be disposed.
+            CancellationToken attemptToken = attempt.Token;
+            Task<PortWait> portTask = Task.Run(
+                () => WaitForPortAsync(process, port, attemptToken, timeoutSeconds, buildFailed));
 
             PortWait portResult;
             try
@@ -253,9 +258,14 @@ public partial class ProcessManager
     private static Process? LaunchService(
         string projectPath, int port, string? connectionString, bool hotReload, bool skipRestore)
     {
+        // Thrown (and shown as the start failure) rather than letting Process.Start report "No such file or directory".
+        var dotnet = DotnetHost.Resolve() ?? throw new InvalidOperationException(DotnetHost.NotFoundMessage);
+
         string projectDir = Path.GetDirectoryName(projectPath) ?? "";
         var startInfo = CreateStartInfo(projectDir, port, connectionString);
-        startInfo.FileName = "dotnet";
+        startInfo.FileName = dotnet.Path;
+        if (DotnetHost.RootFor(dotnet) is { } dotnetRoot)
+            startInfo.EnvironmentVariables["DOTNET_ROOT"] = dotnetRoot;
 
         if (hotReload)
         {

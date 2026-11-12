@@ -115,6 +115,109 @@
                                       OnContent="On" OffContent="Off"
                                       VerticalAlignment="Center"/>
                     </Grid>
+
+                    <Border Height="1" Background="{DynamicResource StrokeSubtleBrush}"/>
+
+                    <!-- Item layout: one choice for the Services, Frontend and Remote pages. Each tile is a miniature of the
+                         layout (drawn with borders, so it follows the theme) above a label; the chosen one takes the accent. -->
+                    <StackPanel Spacing="10">
+                        <StackPanel Spacing="3">
+                            <TextBlock Text="Item layout" FontSize="13"/>
+                            <TextBlock Text="Show services, frontends and remote servers as cards or as list rows."
+                                       Classes="caption"/>
+                        </StackPanel>
+
+                        <StackPanel Orientation="Horizontal" Spacing="12">
+                            <Button Classes="view-option"
+                                    Classes.active="{Binding IsCardView}"
+                                    Command="{Binding SetViewModeCommand}"
+                                    CommandParameter="Cards"
+                                    AutomationProperties.Name="Cards layout"
+                                    ToolTip.Tip="Show items as cards">
+                                <StackPanel Spacing="8">
+                                    <Border Height="54" CornerRadius="6" Padding="6" ClipToBounds="True"
+                                            Background="{DynamicResource AppBackgroundBrush}">
+                                        <UniformGrid Rows="2" Columns="2">
+                                            <Border Classes="wire-card" Margin="2" Padding="4,0">
+                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                    <Border Classes="wire-dot"/>
+                                                    <Border Grid.Column="1" Classes="wire-line" Margin="4,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                            <Border Classes="wire-card" Margin="2" Padding="4,0">
+                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                    <Border Classes="wire-dot"/>
+                                                    <Border Grid.Column="1" Classes="wire-line" Margin="4,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                            <Border Classes="wire-card" Margin="2" Padding="4,0">
+                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                    <Border Classes="wire-dot"/>
+                                                    <Border Grid.Column="1" Classes="wire-line" Margin="4,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                            <Border Classes="wire-card" Margin="2" Padding="4,0">
+                                                <Grid ColumnDefinitions="Auto,*" VerticalAlignment="Center">
+                                                    <Border Classes="wire-dot"/>
+                                                    <Border Grid.Column="1" Classes="wire-line" Margin="4,0,0,0"/>
+                                                </Grid>
+                                            </Border>
+                                        </UniformGrid>
+                                    </Border>
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:FluentIcon Icon="Apps" Classes="sm" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="Cards" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                   Foreground="{Binding $parent[Button].Foreground}"/>
+                                        <ic:FluentIcon Grid.Column="2" Icon="Checkmark" Classes="xs" VerticalAlignment="Center"
+                                                       IsVisible="{Binding IsCardView}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="view-option"
+                                    Classes.active="{Binding IsListView}"
+                                    Command="{Binding SetViewModeCommand}"
+                                    CommandParameter="List"
+                                    AutomationProperties.Name="List layout"
+                                    ToolTip.Tip="Show items as list rows">
+                                <StackPanel Spacing="8">
+                                    <Border Height="54" CornerRadius="6" Padding="6" ClipToBounds="True"
+                                            Background="{DynamicResource AppBackgroundBrush}">
+                                        <StackPanel Spacing="3" VerticalAlignment="Center">
+                                            <Border Classes="wire-card" Height="12" Padding="4,0">
+                                                <Grid ColumnDefinitions="Auto,*,22" VerticalAlignment="Center">
+                                                    <Border Classes="wire-dot"/>
+                                                    <Border Grid.Column="1" Classes="wire-line" Margin="4,0,8,0"/>
+                                                    <Border Grid.Column="2" Classes="wire-line"/>
+                                                </Grid>
+                                            </Border>
+                                            <Border Classes="wire-card" Height="12" Padding="4,0">
+                                                <Grid ColumnDefinitions="Auto,*,22" VerticalAlignment="Center">
+                                                    <Border Classes="wire-dot"/>
+                                                    <Border Grid.Column="1" Classes="wire-line" Margin="4,0,8,0"/>
+                                                    <Border Grid.Column="2" Classes="wire-line"/>
+                                                </Grid>
+                                            </Border>
+                                            <Border Classes="wire-card" Height="12" Padding="4,0">
+                                                <Grid ColumnDefinitions="Auto,*,22" VerticalAlignment="Center">
+                                                    <Border Classes="wire-dot"/>
+                                                    <Border Grid.Column="1" Classes="wire-line" Margin="4,0,8,0"/>
+                                                    <Border Grid.Column="2" Classes="wire-line"/>
+                                                </Grid>
+                                            </Border>
+                                        </StackPanel>
+                                    </Border>
+                                    <Grid ColumnDefinitions="Auto,*,Auto">
+                                        <ic:FluentIcon Icon="TextBulletList" Classes="sm" VerticalAlignment="Center"/>
+                                        <TextBlock Grid.Column="1" Text="List" Margin="8,0,0,0" VerticalAlignment="Center"
+                                                   Foreground="{Binding $parent[Button].Foreground}"/>
+                                        <ic:FluentIcon Grid.Column="2" Icon="Checkmark" Classes="xs" VerticalAlignment="Center"
+                                                       IsVisible="{Binding IsListView}"/>
+                                    </Grid>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </StackPanel>
                 </StackPanel>
             </Border>
 

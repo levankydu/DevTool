@@ -1,17 +1,37 @@
 using Avalonia.Controls;
+using Avalonia.Input;
 using Avalonia.Input.Platform;
 using Avalonia.Interactivity;
 using PathwayDevTool.Models;
+using PathwayDevTool.ViewModels;
 using FluentIcons.Avalonia;
 
 namespace PathwayDevTool.Views.Pages;
 
 public partial class ServicesPage : UserControl
 {
+    // Drag-to-reorder of the cards and rows (Views/ReorderDrag.cs). Each section (COLLECTION, OTHER SERVICES) is its own
+    // ItemsControl, and the drop index is counted in the dragged card's own panel, so a card stays in its section.
+    private readonly ReorderDrag _drag;
+
     public ServicesPage()
     {
         InitializeComponent();
+
+        _drag = new ReorderDrag(ServicesDropIndicator, (item, index) =>
+        {
+            if (item is Microservice service && DataContext is MainViewModel vm)
+                vm.ReorderService(service, index);
+        });
     }
+
+    private void ServiceCard_PointerPressed(object? sender, PointerPressedEventArgs e) => _drag.Pressed(sender, e);
+
+    private void ServiceCard_PointerMoved(object? sender, PointerEventArgs e) => _drag.Moved(sender, e);
+
+    private void ServiceCard_PointerReleased(object? sender, PointerReleasedEventArgs e) => _drag.Released(sender, e);
+
+    private void ServiceCard_PointerCaptureLost(object? sender, PointerCaptureLostEventArgs e) => _drag.CaptureLost(sender, e);
 
     /// <summary>Copies the port or the PID shown on a service card and briefly shows a check.</summary>
     private async void CopyValue_Click(object? sender, RoutedEventArgs e)

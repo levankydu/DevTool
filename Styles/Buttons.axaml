@@ -155,10 +155,38 @@
         <Setter Property="Background" Value="{DynamicResource AccentSubtleHoverBrush}"/>
     </Style>
 
+    <!-- A choice tile with a miniature preview and a label (Settings → Appearance → Item layout). Same pattern as
+         in-collection: the selected tile takes the accent fill and stroke, the hover rules go through the presenter. -->
+    <Style Selector="Button.view-option">
+        <Setter Property="Width" Value="156"/>
+        <Setter Property="Padding" Value="10"/>
+        <Setter Property="CornerRadius" Value="10"/>
+        <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+        <Setter Property="VerticalContentAlignment" Value="Stretch"/>
+    </Style>
+    <Style Selector="Button.view-option.active">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentStrokeBrush}"/>
+    </Style>
+    <Style Selector="Button.view-option.active:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource AccentStrokeHoverBrush}"/>
+    </Style>
+
     <Style Selector="Button.action">
         <Setter Property="MinHeight" Value="28"/>
         <Setter Property="Padding" Value="10,5"/>
         <Setter Property="FontSize" Value="12"/>
+    </Style>
+    <!-- The Modules button of a frontend card / row: as high as a line of values, opens the module picker. -->
+    <Style Selector="Button.module-pick">
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="MinHeight" Value="22"/>
+        <Setter Property="Padding" Value="7,0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Normal"/>
+        <Setter Property="CornerRadius" Value="5"/>
     </Style>
     <Style Selector="Button.icon">
         <Setter Property="Width" Value="32"/>

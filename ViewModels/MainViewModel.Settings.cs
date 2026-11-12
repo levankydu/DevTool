@@ -21,6 +21,21 @@ public partial class MainViewModel
     [ObservableProperty]
     private bool isDarkMode = true;
 
+    /// <summary>
+    /// Services, Frontend and Remote servers show their items as list rows instead of cards. Read in the constructor
+    /// (field assignment) so the saved layout is in place before the first frame.
+    /// </summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(IsCardView))]
+    private bool isListView;
+
+    public bool IsCardView => !IsListView;
+
+    partial void OnIsListViewChanged(bool value) => _ = _settings.SaveListViewAsync(value);
+
+    [RelayCommand]
+    private void SetViewMode(string? mode) => IsListView = string.Equals(mode, "List", StringComparison.OrdinalIgnoreCase);
+
     partial void OnSaveRecentPathsChanged(bool value)
     {
         _ = _settings.SaveSettingsAsync(value);

@@ -1,129 +1,375 @@
 <UserControl xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
+             xmlns:views="using:PathwayDevTool.Views"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              x:Class="PathwayDevTool.Views.Pages.FrontendPage"
              x:CompileBindings="False"
              x:Name="Root">
 
-    <!-- Frontend builds (React, and the Vue app of WebConfig). Shown by MainView while IsFrontendPage is true. -->
-    <Grid>
-        <ScrollViewer IsVisible="{Binding HasFrontendProjects}">
-            <ItemsControl ItemsSource="{Binding FrontendProjects}" Margin="0,0,0,12">
-                <ItemsControl.ItemsPanel>
-                    <ItemsPanelTemplate>
-                        <WrapPanel Orientation="Horizontal"/>
-                    </ItemsPanelTemplate>
-                </ItemsControl.ItemsPanel>
-                <ItemsControl.ItemTemplate>
-                    <DataTemplate>
-                        <Border Classes="card inner tinted hover-lift" Width="320" Margin="0,4,12,8" Padding="14">
-                            <Grid RowDefinitions="Auto,Auto,Auto,Auto">
+    <UserControl.Resources>
+        <!-- One frontend as a card. -->
+        <DataTemplate x:Key="FrontendCardTemplate">
+            <Border Classes="card inner tinted hover-lift" Width="320" Margin="14,8,14,20" Padding="14"
+                    PointerPressed="FrontendCard_PointerPressed"
+                    PointerMoved="FrontendCard_PointerMoved"
+                    PointerReleased="FrontendCard_PointerReleased"
+                    PointerCaptureLost="FrontendCard_PointerCaptureLost">
+                <Grid RowDefinitions="Auto,Auto,Auto,Auto">
 
-                                <Grid ColumnDefinitions="Auto,*,Auto">
-                                    <Border Width="30" Height="30" CornerRadius="8"
-                                            Background="{DynamicResource AccentSubtleBrush}"
-                                            VerticalAlignment="Center">
-                                        <ic:FluentIcon Icon="Layer"
-                                                       Classes="sm accent"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                    </Border>
-                                    <StackPanel Grid.Column="1" Margin="9,0,8,0"
-                                                VerticalAlignment="Center" Spacing="1">
-                                        <TextBlock Text="{Binding Name}" FontSize="13"
-                                                   FontWeight="SemiBold"
-                                                   TextTrimming="CharacterEllipsis"/>
-                                        <TextBlock Text="{Binding RelativeProjectPath}" Classes="caption"
-                                                   TextTrimming="CharacterEllipsis"
-                                                   ToolTip.Tip="{Binding ProjectPath}"/>
-                                    </StackPanel>
-                                    <Border Grid.Column="2" Classes="pill"
-                                            Classes.success="{Binding IsSuccess}"
-                                            Classes.failed="{Binding HasFailed}"
-                                            Classes.building="{Binding IsBuilding}"
-                                            Classes.cancelled="{Binding IsCancelled}">
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <ic:FluentIcon Icon="CheckmarkCircle" Classes="xs"
-                                                           IsVisible="{Binding IsSuccess}"/>
-                                            <ic:FluentIcon Icon="ErrorCircle" Classes="xs"
-                                                           IsVisible="{Binding HasFailed}"/>
-                                            <ic:FluentIcon Icon="ArrowSync" Classes="xs"
-                                                           IsVisible="{Binding IsBuilding}"/>
-                                            <ic:FluentIcon Icon="DismissCircle" Classes="xs"
-                                                           IsVisible="{Binding IsCancelled}"/>
-                                            <TextBlock Text="{Binding BuildStatus}" VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Border>
-                                </Grid>
-
-                                <ProgressBar Grid.Row="1" Margin="0,12,0,0"
-                                             MinWidth="0"
-                                             Minimum="0" Maximum="100"
-                                             Value="{Binding BuildProgress}"
-                                             IsVisible="{Binding IsBuilding}"/>
-
-                                <Grid Grid.Row="2" ColumnDefinitions="*,*" Margin="0,12,0,0">
-                                    <StackPanel Spacing="2">
-                                        <TextBlock Text="Last build" Classes="caption"/>
-                                        <TextBlock Text="{Binding LastBuildTime, Converter={StaticResource BuildTimeAgoConverter}}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    </StackPanel>
-                                    <StackPanel Grid.Column="1" Spacing="2">
-                                        <TextBlock Text="Duration" Classes="caption"/>
-                                        <TextBlock Text="{Binding BuildDuration, Converter={StaticResource TimeAgoConverter}}"
-                                                   FontSize="12"
-                                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
-                                    </StackPanel>
-                                </Grid>
-
-                                <StackPanel Grid.Row="3" Orientation="Horizontal"
-                                            Spacing="6" Margin="0,12,0,0">
-                                    <Button Classes="action success-subtle"
-                                            Command="{Binding DataContext.BuildFrontendCommand, ElementName=Root}"
-                                            CommandParameter="{Binding}"
-                                            IsVisible="{Binding IsBuilding, Converter={StaticResource InverseBoolConverter}}">
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <ic:FluentIcon Icon="Box" Classes="xs" VerticalAlignment="Center"/>
-                                            <TextBlock Text="Build"
-                                                       Foreground="{Binding $parent[Button].Foreground}"
-                                                       VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Button>
-
-                                    <Button Classes="action"
-                                            Command="{Binding DataContext.OpenFrontendLogCommand, ElementName=Root}"
-                                            CommandParameter="{Binding}">
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <ic:FluentIcon Icon="WindowConsole" Classes="xs" VerticalAlignment="Center"/>
-                                            <TextBlock Text="Console"
-                                                       Foreground="{Binding $parent[Button].Foreground}"
-                                                       VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Button>
-
-                                    <Button Classes="action danger-subtle"
-                                            Command="{Binding DataContext.StopBuildFrontendCommand, ElementName=Root}"
-                                            CommandParameter="{Binding}"
-                                            IsVisible="{Binding IsBuilding}">
-                                        <StackPanel Orientation="Horizontal" Spacing="5">
-                                            <ic:FluentIcon Icon="Stop"
-                                                           IconVariant="Filled"
-                                                           Classes="xs"
-                                                           VerticalAlignment="Center"/>
-                                            <TextBlock Text="Stop"
-                                                       Foreground="{Binding $parent[Button].Foreground}"
-                                                       VerticalAlignment="Center"/>
-                                        </StackPanel>
-                                    </Button>
-                                </StackPanel>
-                            </Grid>
+                    <Grid ColumnDefinitions="Auto,*,Auto">
+                        <Border Width="30" Height="30" CornerRadius="8"
+                                Background="{DynamicResource AccentSubtleBrush}"
+                                VerticalAlignment="Center">
+                            <ic:FluentIcon Icon="Layer"
+                                           Classes="sm accent"
+                                           HorizontalAlignment="Center"
+                                           VerticalAlignment="Center"/>
                         </Border>
-                    </DataTemplate>
-                </ItemsControl.ItemTemplate>
-            </ItemsControl>
-        </ScrollViewer>
+                        <StackPanel Grid.Column="1" Margin="9,0,8,0"
+                                    VerticalAlignment="Center" Spacing="1">
+                            <TextBlock Text="{Binding Name}" FontSize="13"
+                                       FontWeight="SemiBold"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding RelativeProjectPath}" Classes="caption"
+                                       TextTrimming="CharacterEllipsis"
+                                       ToolTip.Tip="{Binding ProjectPath}"/>
+                        </StackPanel>
+                        <Border Grid.Column="2" Classes="pill"
+                                Classes.success="{Binding IsSuccess}"
+                                Classes.failed="{Binding HasFailed}"
+                                Classes.building="{Binding IsBuilding}"
+                                Classes.cancelled="{Binding IsCancelled}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ic:FluentIcon Icon="CheckmarkCircle" Classes="xs"
+                                               IsVisible="{Binding IsSuccess}"/>
+                                <ic:FluentIcon Icon="ErrorCircle" Classes="xs"
+                                               IsVisible="{Binding HasFailed}"/>
+                                <ic:FluentIcon Icon="ArrowSync" Classes="xs"
+                                               IsVisible="{Binding IsBuilding}"/>
+                                <ic:FluentIcon Icon="DismissCircle" Classes="xs"
+                                               IsVisible="{Binding IsCancelled}"/>
+                                <TextBlock Text="{Binding BuildStatus}" VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
 
-        <StackPanel IsVisible="{Binding HasFrontendProjects, Converter={StaticResource InverseBoolConverter}}"
+                    <ProgressBar Grid.Row="1" Margin="0,12,0,0"
+                                 MinWidth="0"
+                                 Minimum="0" Maximum="100"
+                                 Value="{Binding BuildProgress}"
+                                 IsVisible="{Binding IsBuilding}"/>
+
+                    <!-- Last build | Duration above, Modules | Environment below. The value line is 22 px high in every cell
+                         (the height of the Modules button and the Environment list), so a card without modules or
+                         environments is as tall as one with. -->
+                    <Grid Grid.Row="2" ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" Margin="0,12,0,0">
+                        <StackPanel Spacing="2" Margin="0,0,6,0">
+                            <TextBlock Text="Last build" Classes="caption"/>
+                            <Panel Height="22">
+                                <TextBlock Text="{Binding LastBuildTime, Converter={StaticResource BuildTimeAgoConverter}}"
+                                           FontSize="12" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </Panel>
+                        </StackPanel>
+                        <StackPanel Grid.Column="1" Spacing="2" Margin="0,0,6,0">
+                            <TextBlock Text="Duration" Classes="caption"/>
+                            <Panel Height="22">
+                                <TextBlock Text="{Binding BuildDuration, Converter={StaticResource TimeAgoConverter}}"
+                                           FontSize="12" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"
+                                           Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            </Panel>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Spacing="2" Margin="0,10,6,0">
+                            <TextBlock Text="Modules" Classes="caption"/>
+                            <Panel Height="22">
+                                <TextBlock Text="–" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           IsVisible="{Binding !HasModules}"/>
+                                <Button Classes="module-pick" HorizontalAlignment="Left"
+                                        IsVisible="{Binding HasModules}"
+                                        IsEnabled="{Binding !IsBuilding}"
+                                        ToolTip.Tip="Choose the modules to build"
+                                        Click="ModulePicker_Click">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <TextBlock Text="{Binding ModuleSummary}"
+                                                   Foreground="{Binding $parent[Button].Foreground}"
+                                                   VerticalAlignment="Center"/>
+                                        <ic:FluentIcon Icon="ChevronDown" Classes="xs" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </Panel>
+                        </StackPanel>
+                        <StackPanel Grid.Row="1" Grid.Column="1" Spacing="2" Margin="0,10,0,0">
+                            <TextBlock Text="Environment" Classes="caption"/>
+                            <Panel Height="22">
+                                <TextBlock Text="–" FontSize="12" VerticalAlignment="Center"
+                                           Foreground="{DynamicResource TextTertiaryBrush}"
+                                           IsVisible="{Binding !HasEnvironments}"/>
+                                <views:WheelSafeComboBox Classes="env-pick"
+                                          ItemsSource="{Binding Environments}"
+                                          SelectedItem="{Binding SelectedEnvironment}"
+                                          IsVisible="{Binding HasEnvironments}"
+                                          IsEnabled="{Binding !IsBuilding}"
+                                          ToolTip.Tip="{Binding EnvironmentTooltip}"/>
+                            </Panel>
+                        </StackPanel>
+                    </Grid>
+
+                    <StackPanel Grid.Row="3" Orientation="Horizontal"
+                                Spacing="6" Margin="0,12,0,0">
+                        <Button Classes="action success-subtle"
+                                Command="{Binding DataContext.BuildFrontendCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                ToolTip.Tip="{Binding BuildTooltip}"
+                                IsVisible="{Binding IsBuilding, Converter={StaticResource InverseBoolConverter}}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ic:FluentIcon Icon="Box" Classes="xs" VerticalAlignment="Center"/>
+                                <TextBlock Text="Build"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Classes="action"
+                                Command="{Binding DataContext.OpenFrontendLogCommand, ElementName=Root}"
+                                CommandParameter="{Binding}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ic:FluentIcon Icon="WindowConsole" Classes="xs" VerticalAlignment="Center"/>
+                                <TextBlock Text="Console"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+
+                        <Button Classes="action danger-subtle"
+                                Command="{Binding DataContext.StopBuildFrontendCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                IsVisible="{Binding IsBuilding}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ic:FluentIcon Icon="Stop"
+                                               IconVariant="Filled"
+                                               Classes="xs"
+                                               VerticalAlignment="Center"/>
+                                <TextBlock Text="Stop"
+                                           Foreground="{Binding $parent[Button].Foreground}"
+                                           VerticalAlignment="Center"/>
+                            </StackPanel>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- The same frontend as one list row. Columns (repeated by the header below): stripe 14 | name + path * | build
+             status 120 | last build 100 | duration 84 | modules 104 | environment 124 | actions 210. The stripe carries the build state (building,
+             success, failed). While building, a thin progress bar runs along the bottom of the row; its 4 px band is always
+             reserved, so the row does not change height when a build starts. Build and Stop share one slot. The row takes
+             the card's four pointer handlers (drag to reorder). -->
+        <DataTemplate x:Key="FrontendRowTemplate">
+            <Border Classes="card inner row" Margin="14,0,14,6" ClipToBounds="True"
+                    PointerPressed="FrontendCard_PointerPressed"
+                    PointerMoved="FrontendCard_PointerMoved"
+                    PointerReleased="FrontendCard_PointerReleased"
+                    PointerCaptureLost="FrontendCard_PointerCaptureLost">
+                <Grid RowDefinitions="*,Auto" ClipToBounds="True">
+                    <Grid ColumnDefinitions="14,*,120,100,84,104,124,210" Margin="0,10,0,6" ClipToBounds="True">
+
+                        <Border Classes="row-stripe" Margin="8,0,0,0" HorizontalAlignment="Left"
+                                Classes.building="{Binding IsBuilding}"
+                                Classes.success="{Binding IsSuccess}"
+                                Classes.failed="{Binding HasFailed}"/>
+
+                        <Grid Grid.Column="1" ColumnDefinitions="Auto,*" Margin="0,0,8,0">
+                            <Border Width="30" Height="30" CornerRadius="8"
+                                    Background="{DynamicResource AccentSubtleBrush}"
+                                    VerticalAlignment="Center">
+                                <ic:FluentIcon Icon="Layer"
+                                               Classes="sm accent"
+                                               HorizontalAlignment="Center"
+                                               VerticalAlignment="Center"/>
+                            </Border>
+                            <StackPanel Grid.Column="1" Margin="9,0,0,0"
+                                        VerticalAlignment="Center" Spacing="1">
+                                <TextBlock Text="{Binding Name}" FontSize="13"
+                                           FontWeight="SemiBold"
+                                           TextTrimming="CharacterEllipsis"/>
+                                <TextBlock Text="{Binding RelativeProjectPath}" Classes="caption"
+                                           TextTrimming="CharacterEllipsis"
+                                           ToolTip.Tip="{Binding ProjectPath}"/>
+                            </StackPanel>
+                        </Grid>
+
+                        <Border Grid.Column="2" Classes="pill" HorizontalAlignment="Left" Margin="0,0,8,0"
+                                Classes.success="{Binding IsSuccess}"
+                                Classes.failed="{Binding HasFailed}"
+                                Classes.building="{Binding IsBuilding}"
+                                Classes.cancelled="{Binding IsCancelled}">
+                            <StackPanel Orientation="Horizontal" Spacing="5">
+                                <ic:FluentIcon Icon="CheckmarkCircle" Classes="xs"
+                                               IsVisible="{Binding IsSuccess}"/>
+                                <ic:FluentIcon Icon="ErrorCircle" Classes="xs"
+                                               IsVisible="{Binding HasFailed}"/>
+                                <ic:FluentIcon Icon="ArrowSync" Classes="xs"
+                                               IsVisible="{Binding IsBuilding}"/>
+                                <ic:FluentIcon Icon="DismissCircle" Classes="xs"
+                                               IsVisible="{Binding IsCancelled}"/>
+                                <TextBlock Text="{Binding BuildStatus}" VerticalAlignment="Center"
+                                           TextTrimming="CharacterEllipsis"/>
+                            </StackPanel>
+                        </Border>
+
+                        <TextBlock Grid.Column="3" Margin="0,0,8,0" VerticalAlignment="Center"
+                                   Text="{Binding LastBuildTime, Converter={StaticResource BuildTimeAgoConverter}}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                        <TextBlock Grid.Column="4" Margin="0,0,8,0" VerticalAlignment="Center"
+                                   Text="{Binding BuildDuration, Converter={StaticResource TimeAgoConverter}}"
+                                   FontSize="12"
+                                   TextTrimming="CharacterEllipsis"
+                                   Foreground="{DynamicResource TextSecondaryBrush}"/>
+
+                        <Panel Grid.Column="5" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <TextBlock Text="–" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       IsVisible="{Binding !HasModules}"/>
+                            <Button Classes="module-pick" HorizontalAlignment="Left"
+                                    IsVisible="{Binding HasModules}"
+                                    IsEnabled="{Binding !IsBuilding}"
+                                    ToolTip.Tip="Choose the modules to build"
+                                    Click="ModulePicker_Click">
+                                <StackPanel Orientation="Horizontal" Spacing="5">
+                                    <TextBlock Text="{Binding ModuleSummary}"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                    <ic:FluentIcon Icon="ChevronDown" Classes="xs" VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Panel>
+
+                        <Panel Grid.Column="6" Margin="0,0,8,0" VerticalAlignment="Center">
+                            <TextBlock Text="–" FontSize="12" VerticalAlignment="Center"
+                                       Foreground="{DynamicResource TextTertiaryBrush}"
+                                       IsVisible="{Binding !HasEnvironments}"/>
+                            <views:WheelSafeComboBox Classes="env-pick"
+                                      ItemsSource="{Binding Environments}"
+                                      SelectedItem="{Binding SelectedEnvironment}"
+                                      IsVisible="{Binding HasEnvironments}"
+                                      IsEnabled="{Binding !IsBuilding}"
+                                      ToolTip.Tip="{Binding EnvironmentTooltip}"/>
+                        </Panel>
+
+                        <Grid Grid.Column="7" ColumnDefinitions="88,6,96" Margin="8,0,0,0"
+                              HorizontalAlignment="Left" VerticalAlignment="Center">
+                            <Button Classes="action success-subtle" MinWidth="88"
+                                    Command="{Binding DataContext.BuildFrontendCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    ToolTip.Tip="{Binding BuildTooltip}"
+                                    IsVisible="{Binding IsBuilding, Converter={StaticResource InverseBoolConverter}}">
+                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                                    <ic:FluentIcon Icon="Box" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Build"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="action danger-subtle" MinWidth="88"
+                                    Command="{Binding DataContext.StopBuildFrontendCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}"
+                                    IsVisible="{Binding IsBuilding}">
+                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                                    <ic:FluentIcon Icon="Stop"
+                                                   IconVariant="Filled"
+                                                   Classes="xs"
+                                                   VerticalAlignment="Center"/>
+                                    <TextBlock Text="Stop"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Grid.Column="2" Classes="action" MinWidth="96"
+                                    Command="{Binding DataContext.OpenFrontendLogCommand, ElementName=Root}"
+                                    CommandParameter="{Binding}">
+                                <StackPanel Orientation="Horizontal" Spacing="5" HorizontalAlignment="Center">
+                                    <ic:FluentIcon Icon="WindowConsole" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Console"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </Grid>
+                    </Grid>
+
+                    <Border Grid.Row="1" Height="4" Margin="12,0,12,4" ClipToBounds="True">
+                        <ProgressBar VerticalAlignment="Center" MinWidth="0"
+                                     Minimum="0" Maximum="100"
+                                     Value="{Binding BuildProgress}"
+                                     IsVisible="{Binding IsBuilding}"/>
+                    </Border>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- Card or List, from Settings → Item layout. The ItemsControl sets neither ItemTemplate nor ItemsPanel itself: a
+         local value would beat these styles and the layout switch would silently do nothing. Resources are declared
+         first because StaticResource is resolved when the styles are read. -->
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.items">
+            <Setter Property="ItemTemplate" Value="{StaticResource FrontendCardTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <WrapPanel Orientation="Horizontal"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ItemsControl.items.list">
+            <Setter Property="ItemTemplate" Value="{StaticResource FrontendRowTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Vertical"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- Frontend builds (React, and the Vue app of WebConfig). Shown by MainView while IsFrontendPage is true. The
+         ScrollViewer sits in a "*" row; the List layout's column header sits above it in an Auto row. -->
+    <Grid RowDefinitions="Auto,*">
+
+        <!-- Column header of the List layout: the same columns and insets as FrontendRowTemplate (14 + 1 px border). -->
+        <Grid Classes="list-header" ColumnDefinitions="14,*,120,100,84,104,124,210" Margin="15,0,15,6">
+            <Grid.IsVisible>
+                <MultiBinding Converter="{x:Static BoolConverters.And}">
+                    <Binding Path="IsListView"/>
+                    <Binding Path="HasFrontendProjects"/>
+                </MultiBinding>
+            </Grid.IsVisible>
+            <TextBlock Grid.Column="1" Text="PROJECT" Margin="39,0,0,0"/>
+            <TextBlock Grid.Column="2" Text="BUILD"/>
+            <TextBlock Grid.Column="3" Text="LAST BUILD"/>
+            <TextBlock Grid.Column="4" Text="DURATION"/>
+            <TextBlock Grid.Column="5" Text="MODULES"/>
+            <TextBlock Grid.Column="6" Text="ENVIRONMENT"/>
+        </Grid>
+
+        <!-- The drop indicator of a drag (Views/ReorderDrag.cs) is laid over the ScrollViewer in this Grid, outside the
+             scrolled content, so it stays put while the list scrolls. -->
+        <Grid Grid.Row="1" ClipToBounds="True" IsVisible="{Binding HasFrontendProjects}">
+            <ScrollViewer>
+                <ItemsControl Classes="items" Classes.list="{Binding IsListView}"
+                              ItemsSource="{Binding FrontendProjects}" Margin="0,0,0,12"/>
+            </ScrollViewer>
+
+            <Border x:Name="FrontendDropIndicator" Classes="drop-indicator" IsVisible="False"/>
+        </Grid>
+
+        <StackPanel Grid.Row="1"
+                    IsVisible="{Binding HasFrontendProjects, Converter={StaticResource InverseBoolConverter}}"
                     HorizontalAlignment="Center" VerticalAlignment="Center"
                     Spacing="8" MaxWidth="440">
             <Border Width="52" Height="52" CornerRadius="14"

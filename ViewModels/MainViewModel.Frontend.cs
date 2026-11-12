@@ -1,6 +1,8 @@
 using Avalonia.Threading;
 using CommunityToolkit.Mvvm.Input;
+using PathwayDevTool.Infrastructure;
 using PathwayDevTool.Models;
+using PathwayDevTool.Services.Frontend;
 using PathwayDevTool.Services.Logging;
 using System.Diagnostics;
 using System.Runtime.InteropServices;
@@ -15,6 +17,44 @@ public partial class MainViewModel
 
     /// <summary>Log writer of the build in progress, by project name (so Stop can note itself in the log).</summary>
     private readonly Dictionary<string, RunLogWriter> _buildLogs = new();
+
+    #endregion
+
+    #region Frontend modules
+
+    // The build choice of each frontend (modules, common-lib, environment), by project name; read once in LoadSettingsAsync,
+    // saved on every change.
+    private Dictionary<string, FrontendModuleChoice> _frontendModules = [];
+
+    /// <summary>
+    /// Puts the saved choice back on a freshly detected project (modules that no longer exist are dropped), then starts
+    /// listening: the restore itself must not be saved again.
+    /// </summary>
+    private void RestoreModuleChoice(FrontendProject project)
+    {
+        if (!project.HasModules && !project.HasCommonLib && !project.HasEnvironments) return;
+
+        if (_frontendModules.TryGetValue(project.Name ?? "", out var choice))
+        {
+            project.RestoreChoice(choice.All, choice.Modules, choice.CommonLib);
+            project.RestoreEnvironment(choice.Environment, choice.CommonLibBuiltFor);
+        }
+
+        project.ModuleSelectionChanged += OnFrontendModulesChanged;
+    }
+
+    private void OnFrontendModulesChanged(FrontendProject project)
+    {
+        _frontendModules[project.Name ?? ""] = new FrontendModuleChoice
+        {
+            All = project.BuildAllModules,
+            Modules = project.ChoiceModuleNames,
+            CommonLib = project.ChoiceCommonLib,
+            Environment = project.SelectedEnvironment?.Name,
+            CommonLibBuiltFor = project.CommonLibBuiltFor
+        };
+        _ = _settings.SaveFrontendModulesAsync(_frontendModules);
+    }
 
     #endregion
 
@@ -77,6 +117,17 @@ public partial class MainViewModel
         return ("bash", $"-c \"{command}\"");
     }
 
+    /// <summary>
+    /// Linux: when npm is not on this tool's PATH (a desktop launcher, an nvm / fnm / Volta install that only ~/.bashrc puts on
+    /// PATH), the folder it is found in is added in front of the PATH of the build command, which also makes the same
+    /// <c>node</c> the one the npm scripts run. Windows and an npm that is on PATH are left alone.
+    /// </summary>
+    private static ProcessStartInfo WithNodePath(ProcessStartInfo startInfo)
+    {
+        NodeToolchain.AddToPath(startInfo);
+        return startInfo;
+    }
+
     [RelayCommand]
     private async Task BuildFrontendAsync(FrontendProject? project)
     {
@@ -84,6 +135,18 @@ public partial class MainViewModel
         if (project.IsBuilding)
         {
             await _dialog.ShowMessageAsync("Build is already in progress.", "Build In Progress");
+            return;
+        }
+
+        // Only some modules: the names are fixed here, so a change in the picker during the build does not reach it.
+        bool partial = project.IsPartialBuild && !string.IsNullOrEmpty(project.ViteConfigFile);
+        var modules = partial ? project.SelectedModuleNames : [];
+        var environment = project.SelectedEnvironment;
+        if (partial && modules.Count == 0)
+        {
+            await _dialog.ShowMessageAsync(
+                $"No module of {project.Name} is selected. Pick at least one module, or choose All modules.",
+                "Nothing To Build");
             return;
         }
 
@@ -105,14 +168,14 @@ public partial class MainViewModel
             Stamp($"Starting build for {project.Name}...");
             project.BuildProgress = 5;
             var (checkFile, checkArgs) = GetShellCommand("npm --version");
-            using (var checkProc = Process.Start(new ProcessStartInfo
+            using (var checkProc = Process.Start(WithNodePath(new ProcessStartInfo
             {
                 FileName = checkFile, Arguments = checkArgs,
                 RedirectStandardOutput = true, RedirectStandardError = true,
                 UseShellExecute = false, CreateNoWindow = true,
                 StandardOutputEncoding = System.Text.Encoding.UTF8,
                 StandardErrorEncoding = System.Text.Encoding.UTF8
-            }))
+            })))
             {
                 if (checkProc != null)
                 {
@@ -133,7 +196,8 @@ public partial class MainViewModel
                 Stamp("Running npm install...");
 
                 var (installFile, installArgs) = GetShellCommand("npm install");
-                using var install = Process.Start(new ProcessStartInfo
+                // Through ProcessJob like the services: closing the tool must not leave an npm build running.
+                using var install = ProcessJob.Start(WithNodePath(new ProcessStartInfo
                 {
                     FileName = installFile, Arguments = installArgs,
                     WorkingDirectory = project.ProjectPath,
@@ -141,7 +205,7 @@ public partial class MainViewModel
                     UseShellExecute = false, CreateNoWindow = true,
                     StandardOutputEncoding = System.Text.Encoding.UTF8,
                     StandardErrorEncoding = System.Text.Encoding.UTF8
-                });
+                }));
 
                 if (install != null)
                 {
@@ -167,8 +231,43 @@ public partial class MainViewModel
                 }
             }
 
+            // A build of selected modules runs the same script; the generated config, which drops the other modules'
+            // entries, is appended to its last command (vite build).
+            string configArgument = "";
+            if (partial)
+            {
+                var config = await ViteModuleBuild.WriteConfigAsync(project.ProjectPath, project.ViteConfigFile!);
+                configArgument = $" -- --config {config}";
+                Stamp($"Building {modules.Count} of {project.ModuleCount} modules: {string.Join(", ", modules)}");
+            }
+            else if (project.HasModules)
+            {
+                Stamp($"Building all {project.ModuleCount} modules");
+            }
+
+            // The shared library (Web Staff) is built first unless its check box is off. The modules import its output, so it
+            // is built whatever the check box says when there is none yet (dist/pw-common), and when its last build by this
+            // tool was for another environment: the client's theme is compiled into it.
+            bool buildCommonLib = project.HasCommonLib;
+            if (buildCommonLib && !project.BuildCommonLib)
+            {
+                if (!Directory.Exists(Path.Combine(project.ProjectPath, "dist", "pw-common")))
+                {
+                    Stamp("common-lib is not selected but was never built (dist/pw-common is missing): building it");
+                }
+                else if (environment != null && project.CommonLibBuiltFor is { } builtFor && builtFor != environment.Name)
+                {
+                    Stamp($"common-lib is not selected but its last build was for {builtFor}: building it for {environment.Name}");
+                }
+                else
+                {
+                    buildCommonLib = false;
+                    Stamp("Skipping common-lib (not selected): the modules use its last build");
+                }
+            }
+
             string buildCommand;
-            if (project.Name?.Contains("Staff", StringComparison.OrdinalIgnoreCase) == true)
+            if (buildCommonLib)
             {
                 buildCommand = RuntimeInformation.IsOSPlatform(OSPlatform.Windows)
                     ? "chcp 65001 >nul && npm run build:common-lib && npm run build"
@@ -183,10 +282,11 @@ public partial class MainViewModel
                 project.BuildProgress = 50;
             }
 
+            buildCommand += configArgument;
             Stamp("Running build...");
 
             var (buildFile, buildArgs) = GetShellCommand(buildCommand);
-            using var build = Process.Start(new ProcessStartInfo
+            var buildStartInfo = WithNodePath(new ProcessStartInfo
             {
                 FileName = buildFile, Arguments = buildArgs,
                 WorkingDirectory = project.ProjectPath,
@@ -195,6 +295,29 @@ public partial class MainViewModel
                 StandardOutputEncoding = System.Text.Encoding.UTF8,
                 StandardErrorEncoding = System.Text.Encoding.UTF8
             });
+            if (partial) buildStartInfo.Environment[ViteModuleBuild.ModulesVariable] = ViteModuleBuild.JoinModules(modules);
+
+            // The client the app is built for: set on the process, where it wins over the app's .env (never edited).
+            if (environment != null)
+            {
+                foreach (var (name, value) in environment.Variables) buildStartInfo.Environment[name] = value;
+                Stamp($"Environment: {environment.Describe()}");
+                if (environment.Note is { } note) Stamp($"Note: {note}");
+            }
+
+            // A "set NAME=VALUE &&" in the build script (Web Inmate's NODE_OPTIONS) works only where npm runs scripts through
+            // cmd. Elsewhere sh ignores it, so it is set on the process here, after the environment above: on Windows the
+            // script's own set wins over the process, and it does the same here.
+            if (!OperatingSystem.IsWindows())
+            {
+                foreach (var (name, value) in project.ScriptSetVariables)
+                {
+                    buildStartInfo.Environment[name] = value;
+                    Stamp($"{name}={value} (the build script sets it with cmd's set, which this shell ignores)");
+                }
+            }
+
+            using var build = ProcessJob.Start(buildStartInfo);
 
             if (build != null)
             {
@@ -216,6 +339,11 @@ public partial class MainViewModel
                     project.BuildProgress = 100;
                     Stamp("Build completed successfully!");
                     project.BuildStatus = "Success";
+                    if (buildCommonLib && environment != null && project.CommonLibBuiltFor != environment.Name)
+                    {
+                        project.CommonLibBuiltFor = environment.Name;
+                        OnFrontendModulesChanged(project);
+                    }
                     project.LastBuildTime = DateTime.Now;
                     project.BuildDuration = DateTime.Now - buildStart;
                 }

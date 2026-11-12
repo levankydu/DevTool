@@ -43,6 +43,62 @@
         <Setter Property="Background" Value="{DynamicResource ControlFillHoverBrush}"/>
     </Style>
 
+    <!-- ===================== CheckBox ===================== -->
+    <!-- A check box in a dense list (the module picker). The box itself keeps Fluent's look and the accent color. -->
+    <Style Selector="CheckBox.compact">
+        <Setter Property="MinHeight" Value="28"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="6,0,0,0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="HorizontalAlignment" Value="Stretch"/>
+    </Style>
+
+    <!-- ===================== ComboBox ===================== -->
+    <!-- The drop-down of the Environment column of a frontend card / row: as high as a line of values, like the Modules
+         button beside it. The template parts (Background, DropDownGlyph, PART_Popup, PopupBorder) are Fluent's. The list
+         opens in the window's overlay layer, so it stays inside the app window. -->
+    <Style Selector="ComboBox.env-pick">
+        <Setter Property="Height" Value="22"/>
+        <Setter Property="MinHeight" Value="22"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="Padding" Value="8,0,0,0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="ComboBox.env-pick:pointerover /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource ControlFillHoverBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
+    </Style>
+    <Style Selector="ComboBox.env-pick:pressed /template/ Border#Background">
+        <Setter Property="Background" Value="{DynamicResource ControlFillPressedBrush}"/>
+    </Style>
+    <Style Selector="ComboBox.env-pick:disabled">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+    <Style Selector="ComboBox.env-pick /template/ PathIcon#DropDownGlyph">
+        <Setter Property="Width" Value="9"/>
+        <Setter Property="Height" Value="9"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+    </Style>
+    <Style Selector="ComboBox.env-pick /template/ Popup#PART_Popup">
+        <Setter Property="ShouldUseOverlayLayer" Value="True"/>
+    </Style>
+    <Style Selector="ComboBox.env-pick /template/ Border#PopupBorder">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
+    </Style>
+    <Style Selector="ComboBox.env-pick ComboBoxItem">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="MinHeight" Value="28"/>
+        <Setter Property="Padding" Value="10,4"/>
+    </Style>
+
     <!-- ===================== Toggle / Progress ===================== -->
     <Style Selector="ProgressBar">
         <Setter Property="Height" Value="3"/>

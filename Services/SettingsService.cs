@@ -1,6 +1,7 @@
 using Newtonsoft.Json;
 using System.IO;
 using PathwayDevTool.Infrastructure;
+using PathwayDevTool.Models;
 
 namespace PathwayDevTool.Services;
 
@@ -98,6 +99,72 @@ public class SettingsService
         catch { }
     }
 
+    /// <summary>
+    /// The order the user gave the Services and Frontend lists by dragging. Empty (A→Z / detection order) until the first
+    /// drag, and also when the file cannot be read: it is only a display preference.
+    /// </summary>
+    public ItemOrder LoadItemOrder()
+    {
+        try
+        {
+            var filePath = Path.Combine(_appDataPath, "item-order.json");
+            if (!File.Exists(filePath)) return new ItemOrder();
+
+            var order = JsonConvert.DeserializeObject<ItemOrder>(File.ReadAllText(filePath)) ?? new ItemOrder();
+            order.Collection ??= [];
+            order.Others ??= [];
+            order.Frontend ??= [];
+            return order;
+        }
+        catch { return new ItemOrder(); }
+    }
+
+    public async Task SaveItemOrderAsync(ItemOrder order)
+    {
+        try
+        {
+            // Serialized before the first await, on the caller's thread: later edits of the lists cannot race with the write.
+            var json = JsonConvert.SerializeObject(order, Formatting.Indented);
+            await AtomicFile.WriteAllTextAsync(Path.Combine(_appDataPath, "item-order.json"), json);
+        }
+        catch { }
+    }
+
+    /// <summary>
+    /// The modules chosen for each frontend build, by project name. Empty (every frontend builds all its modules) until a
+    /// choice is made, and also when the file cannot be read.
+    /// </summary>
+    public Dictionary<string, FrontendModuleChoice> LoadFrontendModules()
+    {
+        try
+        {
+            var filePath = Path.Combine(_appDataPath, "frontend-modules.json");
+            if (!File.Exists(filePath)) return [];
+
+            var choices = JsonConvert.DeserializeObject<Dictionary<string, FrontendModuleChoice?>>(File.ReadAllText(filePath)) ?? [];
+            var result = new Dictionary<string, FrontendModuleChoice>();
+            foreach (var (name, choice) in choices)
+            {
+                if (choice == null) continue;
+                choice.Modules ??= [];
+                result[name] = choice;
+            }
+            return result;
+        }
+        catch { return []; }
+    }
+
+    public async Task SaveFrontendModulesAsync(Dictionary<string, FrontendModuleChoice> choices)
+    {
+        try
+        {
+            // Serialized before the first await, on the caller's thread: later changes of the choices cannot race with the write.
+            var json = JsonConvert.SerializeObject(choices, Formatting.Indented);
+            await AtomicFile.WriteAllTextAsync(Path.Combine(_appDataPath, "frontend-modules.json"), json);
+        }
+        catch { }
+    }
+
     public bool LoadApplyHotReload()
     {
         try
@@ -176,6 +243,26 @@ public class SettingsService
         try
         {
             await AtomicFile.WriteAllTextAsync(Path.Combine(_appDataPath, "sidebar-collapsed.txt"), collapsed.ToString());
+        }
+        catch { }
+    }
+
+    /// <summary>Cards are the default layout of the list pages: List is used only once it has been chosen and saved.</summary>
+    public bool LoadListView()
+    {
+        try
+        {
+            string path = Path.Combine(_appDataPath, "list-view.txt");
+            return File.Exists(path) && bool.TryParse(File.ReadAllText(path).Trim(), out bool list) && list;
+        }
+        catch { return false; }
+    }
+
+    public async Task SaveListViewAsync(bool list)
+    {
+        try
+        {
+            await AtomicFile.WriteAllTextAsync(Path.Combine(_appDataPath, "list-view.txt"), list.ToString());
         }
         catch { }
     }
