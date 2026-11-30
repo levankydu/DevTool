@@ -57,6 +57,35 @@
         <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
     </Style>
 
+    <!-- The open / close chevron of a namespace or class row in the Tests inspector's test-case tree (Border.tree-row). -->
+    <Style Selector="Button.tree-chevron">
+        <Setter Property="Background" Value="{DynamicResource ControlFillClearBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+        <Setter Property="Padding" Value="0"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="Width" Value="18"/>
+        <Setter Property="Height" Value="20"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="HorizontalContentAlignment" Value="Center"/>
+        <Setter Property="VerticalContentAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Button.tree-chevron:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlFillHoverBrush}"/>
+    </Style>
+
+    <!-- The ▶ of a test-case row: runs that test, or that namespace / class. Shown while the row is hovered or selected; its
+         column is fixed, so the row does not move when it appears. -->
+    <Style Selector="Border.tree-row Button.row-run">
+        <Setter Property="IsVisible" Value="False"/>
+    </Style>
+    <Style Selector="Border.tree-row:pointerover Button.row-run">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+    <Style Selector="Border.tree-row.selected Button.row-run">
+        <Setter Property="IsVisible" Value="True"/>
+    </Style>
+
     <Style Selector="Button.success-subtle">
         <Setter Property="Background" Value="{DynamicResource SuccessSubtleBrush}"/>
         <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}"/>
@@ -114,22 +143,57 @@
     <Style Selector="Button.icon-btn:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
     </Style>
-    <!-- Toggled-on icon button (e.g. "in collection" on a service card). Declared after the hover rules above so it wins. -->
-    <Style Selector="Button.icon-btn.active">
-        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-    </Style>
-    <Style Selector="Button.icon-btn.active:pointerover">
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-    </Style>
-    <Style Selector="Button.icon-btn.active:pointerover /template/ ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource AccentSubtleHoverBrush}"/>
-    </Style>
     <Style Selector="Button.icon-btn.danger-hover:pointerover">
         <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
     </Style>
     <Style Selector="Button.icon-btn.danger-hover:pointerover /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+    </Style>
+
+    <!-- The quick Run / Cancel / Stop button of a service card or row: an icon button in the color of what it does
+         (green run, amber cancel, red stop), filled with that color's subtle tint on hover. Declared after the generic
+         icon-btn hover rules so it wins. -->
+    <Style Selector="Button.icon-btn.tone-success">
+        <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-success:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource SuccessTextBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-success:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource SuccessSubtleBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-warning">
+        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-warning:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource WarningTextBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-warning:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource WarningSubtleBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-danger">
+        <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-danger:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource DangerTextBrush}"/>
+    </Style>
+    <Style Selector="Button.icon-btn.tone-danger:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource DangerSubtleBrush}"/>
+    </Style>
+
+    <!-- A text link inside a panel (the inspector's "Open in terminal"): accent text, a faint fill on hover. -->
+    <Style Selector="Button.link">
+        <Setter Property="Background" Value="{DynamicResource ControlFillClearBrush}"/>
+        <Setter Property="BorderThickness" Value="0"/>
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+        <Setter Property="Padding" Value="6,2"/>
+        <Setter Property="MinHeight" Value="0"/>
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="CornerRadius" Value="5"/>
+    </Style>
+    <Style Selector="Button.link:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
     </Style>
 
     <Style Selector="Button.seg">
@@ -153,6 +217,25 @@
     </Style>
     <Style Selector="Button.seg.active:pointerover /template/ ContentPresenter">
         <Setter Property="Background" Value="{DynamicResource AccentSubtleHoverBrush}"/>
+    </Style>
+    <!-- The frame around a group of seg buttons (a segmented control). -->
+    <Style Selector="Border.seg-group">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Padding" Value="3"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <!-- On the control-colored frame, the active segment is a raised card-colored chip, not an accent fill. -->
+    <Style Selector="Border.seg-group Button.seg:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlFillHoverBrush}"/>
+    </Style>
+    <Style Selector="Border.seg-group Button.seg.active">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+    <Style Selector="Border.seg-group Button.seg.active:pointerover /template/ ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
     </Style>
 
     <!-- A choice tile with a miniature preview and a label (Settings → Appearance → Item layout). Same pattern as

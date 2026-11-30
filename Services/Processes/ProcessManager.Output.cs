@@ -22,6 +22,14 @@ public partial class ProcessManager
         /// <summary>Milestones of the run this log belongs to; the first output line marks one of them.</summary>
         public StartTimings? Timings { get; set; }
 
+        // One sequence for every log: a new run's log never reuses a version an older run's log had, so a reader that
+        // remembers the last version it saw notices the switch to a new run even when the line counts happen to match.
+        private static long s_sequence;
+        private long _version = Interlocked.Increment(ref s_sequence);
+
+        /// <summary>Changes with every line added, so a reader can tell cheaply whether the tail changed.</summary>
+        public long Version => Interlocked.Read(ref _version);
+
         /// <summary>True when one of the buffered (latest) lines contains any of the needles.</summary>
         public bool ContainsAny(string[] needles)
         {
@@ -46,6 +54,7 @@ public partial class ProcessManager
                 _lines.Enqueue(line);
                 while (_lines.Count > MaxTailLines)
                     _lines.Dequeue();
+                Interlocked.Exchange(ref _version, Interlocked.Increment(ref s_sequence));
             }
             file.WriteLine(line);
         }
@@ -184,6 +193,25 @@ public partial class ProcessManager
         {
             LogFiles.AppendNote(LogFiles.PathForService(svc.Name), line);
         }
+    }
+
+    /// <summary>
+    /// The latest output of the service's most recent run in this session (the last <paramref name="maxLines"/> lines, at
+    /// most <see cref="MaxTailLines"/>, each cut at <paramref name="maxLineLength"/>), for the inspector of the Services page.
+    /// Returns false when this instance has not run the service (no in-memory log; the caller then reads the log file), and
+    /// leaves <paramref name="text"/> null when the log has not changed since <paramref name="knownVersion"/>, so a poll
+    /// that finds nothing new costs one lookup.
+    /// </summary>
+    public bool TryGetOutput(Microservice svc, long knownVersion, int maxLines, int maxLineLength, out long version, out string? text)
+    {
+        text = null;
+        version = -1;
+        if (!_outputLogs.TryGetValue(svc.Name ?? "", out var log)) return false;
+
+        version = log.Version;
+        if (version != knownVersion)
+            text = log.Tail(Math.Min(maxLines, MaxTailLines), maxLineLength);
+        return true;
     }
 
     /// <summary>Flushes and closes every open log (called when the tool exits).</summary>

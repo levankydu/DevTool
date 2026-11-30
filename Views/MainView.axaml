@@ -6,37 +6,35 @@
              x:Name="Root"
              Background="Transparent">
 
-    <Grid ColumnDefinitions="Auto,*">
+    <!-- The window is a frame (AppBackground: the native title bar, the sidebar and the status bar share it) holding one
+         rounded content sheet with the top bar and the page. The status bar runs along the bottom on every page. -->
+    <Grid RowDefinitions="*,Auto">
 
-        <!-- ============================================================
-             SIDEBAR (collapsible: full width with labels, or icons only)
-             ============================================================ -->
-        <Border Grid.Column="0" Classes="sidebar"
-                Classes.collapsed="{Binding IsSidebarCollapsed}"
-                Background="{DynamicResource SidebarBackgroundBrush}"
-                BorderBrush="{DynamicResource StrokeSubtleBrush}"
-                BorderThickness="0,0,1,0">
-            <Grid RowDefinitions="Auto,*,Auto" Margin="12,18,12,14">
+        <Grid ColumnDefinitions="Auto,*">
 
-                <!-- Brand -->
-                <Grid Grid.Row="0" Classes="sidebar-brand"
-                      Classes.collapsed="{Binding IsSidebarCollapsed}"
-                      ColumnDefinitions="Auto,*">
-                    <Image Source="/Assets/logo.png" Width="34" Height="34"
-                           RenderOptions.BitmapInterpolationMode="HighQuality"/>
-                    <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
-                                IsVisible="{Binding !IsSidebarCollapsed}">
-                        <TextBlock Text="Pathway" FontSize="15" FontWeight="SemiBold"/>
-                        <TextBlock Text="For Dev" FontSize="11" Classes="caption"/>
-                    </StackPanel>
-                </Grid>
+            <!-- ============================================================
+                 SIDEBAR (collapsible: full width with labels, or icons only)
+                 ============================================================ -->
+            <Border Grid.Column="0" Classes="sidebar"
+                    Classes.collapsed="{Binding IsSidebarCollapsed}"
+                    Background="{DynamicResource SidebarBackgroundBrush}">
+                <Grid RowDefinitions="Auto,*,Auto" Margin="12,12,12,8">
 
-                <!-- Navigation -->
-                <StackPanel Grid.Row="1">
-                    <TextBlock Text="WORKSPACE" Classes="section sidebar-label"
-                               Classes.collapsed="{Binding IsSidebarCollapsed}"
-                               Margin="10,0,0,8"/>
-                    <ListBox x:Name="NavList" Classes="nav"
+                    <!-- Brand -->
+                    <Grid Grid.Row="0" Classes="sidebar-brand"
+                          Classes.collapsed="{Binding IsSidebarCollapsed}"
+                          ColumnDefinitions="Auto,*">
+                        <Image Source="/Assets/logo.png" Width="30" Height="30"
+                               RenderOptions.BitmapInterpolationMode="HighQuality"/>
+                        <StackPanel Grid.Column="1" Margin="10,0,0,0" VerticalAlignment="Center"
+                                    IsVisible="{Binding !IsSidebarCollapsed}">
+                            <TextBlock Text="Pathway" FontSize="14" FontWeight="SemiBold"/>
+                            <TextBlock Text="For Dev" FontSize="11" Classes="caption"/>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Navigation -->
+                    <ListBox Grid.Row="1" x:Name="NavList" Classes="nav"
                              Classes.collapsed="{Binding IsSidebarCollapsed}"
                              SelectedIndex="{Binding SelectedTabIndex, Mode=TwoWay}">
 
@@ -71,6 +69,40 @@
                                 <!-- Collapsed: labels are hidden, so the tooltip carries them. -->
                                 <Border Background="Transparent" IsVisible="{Binding IsSidebarCollapsed}"
                                         ToolTip.Tip="{Binding TotalServicesCount, StringFormat='Services ({0})'}" ToolTip.Placement="Right"/>
+                            </Panel>
+                        </ListBoxItem>
+
+                        <ListBoxItem>
+                            <Panel Classes="nav-panel" Classes.collapsed="{Binding IsSidebarCollapsed}">
+                                <Border Classes="nav-bar" Classes.collapsed="{Binding IsSidebarCollapsed}"
+                                        Width="3" Height="16" CornerRadius="2"
+                                        Background="{DynamicResource AccentBrush}"
+                                        HorizontalAlignment="Left" VerticalAlignment="Center"
+                                        IsHitTestVisible="False"
+                                        IsVisible="{Binding $parent[ListBoxItem].IsSelected}"/>
+                                <Grid Classes="nav-item" Classes.collapsed="{Binding IsSidebarCollapsed}"
+                                      ColumnDefinitions="Auto,*,Auto">
+                                    <ic:FluentIcon Icon="Beaker" Classes="md" VerticalAlignment="Center"/>
+                                    <TextBlock Grid.Column="1" Text="Tests" Margin="10,0,0,0"
+                                               VerticalAlignment="Center" FontWeight="Medium"
+                                               Foreground="{Binding $parent[ListBoxItem].Foreground}"
+                                               IsVisible="{Binding !IsSidebarCollapsed}"/>
+                                    <Panel Grid.Column="2" IsVisible="{Binding !IsSidebarCollapsed}">
+                                        <Border Classes="badge">
+                                            <TextBlock Text="{Binding TestProjectsCount}"/>
+                                        </Border>
+                                    </Panel>
+                                </Grid>
+                                <!-- Collapsed: the count becomes a notification badge on the icon's corner (hidden at 0). -->
+                                <Panel HorizontalAlignment="Right" VerticalAlignment="Top" IsHitTestVisible="False"
+                                       IsVisible="{Binding IsSidebarCollapsed}">
+                                    <Border Classes="nav-badge" IsVisible="{Binding HasTestProjects}">
+                                        <TextBlock Text="{Binding TestProjectsCount}"/>
+                                    </Border>
+                                </Panel>
+                                <!-- Collapsed: labels are hidden, so the tooltip carries them. -->
+                                <Border Background="Transparent" IsVisible="{Binding IsSidebarCollapsed}"
+                                        ToolTip.Tip="{Binding TestProjectsCount, StringFormat='Tests ({0})'}" ToolTip.Placement="Right"/>
                             </Panel>
                         </ListBoxItem>
 
@@ -164,213 +196,9 @@
                             </Panel>
                         </ListBoxItem>
                     </ListBox>
-                </StackPanel>
 
-                <!-- Footer: resources, then collapse / expand (styled like a nav row so the icons line up) -->
-                <StackPanel Grid.Row="2" Spacing="8">
-
-                    <!-- Resources, on every page, as two cards: SERVICES (running count, CPU and RAM of the services) and
-                         SYSTEM (the machine's CPU and RAM). Open: a section label above each card, labelled rows with
-                         bars. Collapsed: one icon + value per metric in each card, the full text in a tooltip. -->
-
-                    <!-- Open: services -->
-                    <StackPanel Spacing="6" IsVisible="{Binding !IsSidebarCollapsed}">
-                        <TextBlock Text="SERVICES" Classes="section" Margin="10,0,0,0"/>
-                        <Border Classes="card inner" Padding="12,11" ClipToBounds="True">
-                            <StackPanel Spacing="10" ClipToBounds="True">
-
-                                <!-- Running services (whole solution, search ignored) -->
-                                <Grid ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                      ToolTip.Tip="{Binding RunningSummaryText}">
-                                    <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}">
-                                        <ic:FluentIcon Icon="Play"
-                                                       IconVariant="Filled"
-                                                       Classes="xs success"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                    </Border>
-                                    <TextBlock Grid.Column="1" Text="Running" Classes="caption"
-                                               Margin="8,0,6,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding RunningServicesCount}"
-                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                </Grid>
-
-                                <!-- Services CPU -->
-                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                      ToolTip.Tip="{Binding ServicesCpuDetail}">
-                                    <Border Classes="resource-tile" Background="{DynamicResource AccentSubtleBrush}">
-                                        <ic:FluentIcon Icon="DeveloperBoard"
-                                                       Classes="xs accent"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                    </Border>
-                                    <TextBlock Grid.Column="1" Text="CPU" Classes="caption"
-                                               Margin="8,0,6,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding CpuUsage, StringFormat='{}{0:F1}%'}"
-                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
-                                                 Minimum="0" Maximum="100" Value="{Binding CpuUsage}"/>
-                                </Grid>
-
-                                <!-- Services RAM -->
-                                <Grid ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                      ToolTip.Tip="{Binding ServicesRamDetail}">
-                                    <Border Classes="resource-tile" Background="{DynamicResource WarningSubtleBrush}">
-                                        <ic:FluentIcon Icon="Ram"
-                                                       Classes="xs warning"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                    </Border>
-                                    <TextBlock Grid.Column="1" Text="RAM" Classes="caption"
-                                               Margin="8,0,6,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding RamUsageText}"
-                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- Open: system. The top margin groups each label with its own card. -->
-                    <StackPanel Spacing="6" Margin="0,6,0,0" IsVisible="{Binding !IsSidebarCollapsed}">
-                        <TextBlock Text="SYSTEM" Classes="section" Margin="10,0,0,0"/>
-                        <Border Classes="card inner" Padding="12,11" ClipToBounds="True">
-                            <StackPanel Spacing="10" ClipToBounds="True">
-
-                                <!-- System CPU -->
-                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True">
-                                    <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}">
-                                        <ic:FluentIcon Icon="Desktop"
-                                                       Classes="xs success"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                    </Border>
-                                    <TextBlock Grid.Column="1" Text="CPU" Classes="caption"
-                                               Margin="8,0,6,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding SystemCpuUsage, StringFormat='{}{0:F1}%'}"
-                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
-                                                 Minimum="0" Maximum="100" Value="{Binding SystemCpuUsage}"
-                                                 Foreground="{DynamicResource SuccessBrush}"/>
-                                </Grid>
-
-                                <!-- System RAM: share of the machine's memory in use (details in the tooltip) -->
-                                <Grid RowDefinitions="Auto,Auto" ColumnDefinitions="Auto,*,Auto" ClipToBounds="True"
-                                      ToolTip.Tip="{Binding SystemRamDetail}">
-                                    <Border Classes="resource-tile" Background="{DynamicResource ControlFillBrush}">
-                                        <ic:FluentIcon Icon="Ram"
-                                                       Classes="xs secondary"
-                                                       HorizontalAlignment="Center"
-                                                       VerticalAlignment="Center"/>
-                                    </Border>
-                                    <TextBlock Grid.Column="1" Text="RAM" Classes="caption"
-                                               Margin="8,0,6,0" VerticalAlignment="Center"
-                                               TextTrimming="CharacterEllipsis"/>
-                                    <TextBlock Grid.Column="2" Text="{Binding SystemRamUsage, StringFormat='{}{0:F1}%'}"
-                                               Classes="mono" FontWeight="SemiBold" VerticalAlignment="Center"/>
-                                    <ProgressBar Grid.Row="1" Grid.ColumnSpan="3" Margin="0,7,0,0" MinWidth="0"
-                                                 Minimum="0" Maximum="100" Value="{Binding SystemRamUsage}"/>
-                                </Grid>
-                            </StackPanel>
-                        </Border>
-                    </StackPanel>
-
-                    <!-- Collapsed: services -->
-                    <Border Classes="card inner" Padding="0,10" ClipToBounds="True"
-                            IsVisible="{Binding IsSidebarCollapsed}">
-                        <StackPanel Spacing="10" ClipToBounds="True">
-
-                            <StackPanel Spacing="3" Background="Transparent"
-                                        ToolTip.Tip="{Binding RunningSummaryText}"
-                                        ToolTip.Placement="Right">
-                                <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}"
-                                        HorizontalAlignment="Center">
-                                    <ic:FluentIcon Icon="Play"
-                                                   IconVariant="Filled"
-                                                   Classes="xs success"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding RunningServicesCount}" FontSize="10"
-                                           FontWeight="SemiBold" HorizontalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-
-                            <StackPanel Spacing="3" Background="Transparent"
-                                        ToolTip.Tip="{Binding ServicesCpuDetail}"
-                                        ToolTip.Placement="Right">
-                                <Border Classes="resource-tile" Background="{DynamicResource AccentSubtleBrush}"
-                                        HorizontalAlignment="Center">
-                                    <ic:FluentIcon Icon="DeveloperBoard"
-                                                   Classes="xs accent"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding CpuUsage, StringFormat='{}{0:F0}%'}" FontSize="10"
-                                           FontWeight="SemiBold" HorizontalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-
-                            <StackPanel Spacing="3" Background="Transparent"
-                                        ToolTip.Tip="{Binding ServicesRamDetail}"
-                                        ToolTip.Placement="Right">
-                                <Border Classes="resource-tile" Background="{DynamicResource WarningSubtleBrush}"
-                                        HorizontalAlignment="Center">
-                                    <ic:FluentIcon Icon="Ram"
-                                                   Classes="xs warning"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding RamUsageText}" FontSize="10"
-                                           FontWeight="SemiBold" HorizontalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <!-- Collapsed: system -->
-                    <Border Classes="card inner" Padding="0,10" ClipToBounds="True"
-                            IsVisible="{Binding IsSidebarCollapsed}">
-                        <StackPanel Spacing="10" ClipToBounds="True">
-
-                            <StackPanel Spacing="3" Background="Transparent"
-                                        ToolTip.Tip="{Binding SystemCpuUsage, StringFormat='System CPU {0:F1}%'}"
-                                        ToolTip.Placement="Right">
-                                <Border Classes="resource-tile" Background="{DynamicResource SuccessSubtleBrush}"
-                                        HorizontalAlignment="Center">
-                                    <ic:FluentIcon Icon="Desktop"
-                                                   Classes="xs success"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding SystemCpuUsage, StringFormat='{}{0:F0}%'}" FontSize="10"
-                                           FontWeight="SemiBold" HorizontalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-
-                            <StackPanel Spacing="3" Background="Transparent"
-                                        ToolTip.Tip="{Binding SystemRamDetail}"
-                                        ToolTip.Placement="Right">
-                                <Border Classes="resource-tile" Background="{DynamicResource ControlFillBrush}"
-                                        HorizontalAlignment="Center">
-                                    <ic:FluentIcon Icon="Ram"
-                                                   Classes="xs secondary"
-                                                   HorizontalAlignment="Center"
-                                                   VerticalAlignment="Center"/>
-                                </Border>
-                                <TextBlock Text="{Binding SystemRamUsage, StringFormat='{}{0:F0}%'}" FontSize="10"
-                                           FontWeight="SemiBold" HorizontalAlignment="Center"
-                                           TextTrimming="CharacterEllipsis"/>
-                            </StackPanel>
-                        </StackPanel>
-                    </Border>
-
-                    <Border Height="1" Margin="4,0"
-                            Background="{DynamicResource StrokeSubtleBrush}"/>
-                    <Button Classes="ghost sidebar-toggle"
+                    <!-- Collapse / expand, styled like a nav row so the icons line up -->
+                    <Button Grid.Row="2" Classes="ghost sidebar-toggle"
                             Classes.collapsed="{Binding IsSidebarCollapsed}"
                             Command="{Binding ToggleSidebarCommand}"
                             ToolTip.Tip="{Binding SidebarToggleTooltip}" ToolTip.Placement="Right">
@@ -386,97 +214,198 @@
                                        IsVisible="{Binding !IsSidebarCollapsed}"/>
                         </Grid>
                     </Button>
+                </Grid>
+            </Border>
+
+            <!-- ============================================================
+                 CONTENT SHEET: top bar + page
+                 ============================================================ -->
+            <Border Grid.Column="1" Classes="sheet" Margin="0,4,8,0">
+                <Grid RowDefinitions="Auto,*" Margin="24,16,24,20">
+
+                    <!-- Top bar: the page's title with a one-line summary, then the page's actions -->
+                    <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,16" MinHeight="40">
+                        <StackPanel Spacing="1" VerticalAlignment="Center">
+                            <TextBlock Text="{Binding PageTitle}" Classes="h1" FontSize="20"
+                                       TextTrimming="CharacterEllipsis"/>
+                            <TextBlock Text="{Binding PageSummaryText}" Classes="caption" FontSize="12"
+                                       TextTrimming="CharacterEllipsis"/>
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
+                            <!-- Search -->
+                            <Grid Width="240" IsVisible="{Binding IsServicesPage}">
+                                <TextBox x:Name="SearchBox" Classes="search"
+                                         Text="{Binding SearchText, Mode=TwoWay}"
+                                         PlaceholderText="Search services   Ctrl+F"/>
+                                <ic:FluentIcon Icon="Search"
+                                               Classes="sm muted"
+                                               HorizontalAlignment="Left"
+                                               VerticalAlignment="Center"
+                                               Margin="11,0,0,0"
+                                               IsHitTestVisible="False"/>
+                                <Button Classes="search-clear"
+                                        Command="{Binding ClearSearchCommand}"
+                                        IsVisible="{Binding HasSearchText}"
+                                        ToolTip.Tip="Clear search">
+                                    <ic:FluentIcon Icon="Dismiss" Classes="xs muted"/>
+                                </Button>
+                            </Grid>
+
+                            <!-- Collection actions -->
+                            <Button Classes="primary"
+                                    IsVisible="{Binding IsServicesPage}"
+                                    Command="{Binding RunCollectionCommand}"
+                                    ToolTip.Tip="Start every service in the collection, in start order">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Run collection"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="danger-subtle"
+                                    IsVisible="{Binding IsServicesPage}"
+                                    Command="{Binding StopAllCommand}"
+                                    ToolTip.Tip="Stop every running or starting service">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <ic:FluentIcon Icon="Stop" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Stop all"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <!-- Tests actions: one queue, one job at a time -->
+                            <Button IsVisible="{Binding IsTestsPage}"
+                                    Command="{Binding ClearAllTestResultsCommand}"
+                                    ToolTip.Tip="Clear the results of every test project that is not running (asks first; the test lists and logs stay)">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <ic:FluentIcon Icon="Broom" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Clear results"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button IsVisible="{Binding IsTestsPage}"
+                                    Command="{Binding DiscoverAllTestsCommand}"
+                                    ToolTip.Tip="Find tests: build every test project and list (count) its test cases, without running them">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <ic:FluentIcon Icon="TextBulletListTree" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Find tests"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="primary"
+                                    IsVisible="{Binding IsTestsPage}"
+                                    Command="{Binding RunAllTestsCommand}"
+                                    ToolTip.Tip="Run every test project, one after the other">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Run all tests"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="danger-subtle"
+                                    IsVisible="{Binding IsTestsPage}"
+                                    Command="{Binding StopAllTestsCommand}"
+                                    ToolTip.Tip="Stop the test run in progress and empty the queue (the last results are kept)">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <ic:FluentIcon Icon="Stop" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="Stop tests"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+
+                            <Button Classes="primary"
+                                    IsVisible="{Binding IsRemotePage}"
+                                    IsEnabled="{Binding IsEditingRemote, Converter={StaticResource InverseBoolConverter}}"
+                                    Command="{Binding NewRemoteProfileCommand}"
+                                    ToolTip.Tip="Create a new remote-access profile">
+                                <StackPanel Orientation="Horizontal" Spacing="7">
+                                    <ic:FluentIcon Icon="Add" Classes="xs" VerticalAlignment="Center"/>
+                                    <TextBlock Text="New profile"
+                                               Foreground="{Binding $parent[Button].Foreground}"
+                                               VerticalAlignment="Center"/>
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                    </Grid>
+
+                    <!-- Page content -->
+                    <Grid x:Name="PageHost" Grid.Row="1">
+                        <pages:ServicesPage IsVisible="{Binding IsServicesPage}"/>
+                        <pages:TestsPage IsVisible="{Binding IsTestsPage}"/>
+                        <pages:FrontendPage IsVisible="{Binding IsFrontendPage}"/>
+                        <pages:RemotePage IsVisible="{Binding IsRemotePage}"/>
+                        <pages:SettingsPage IsVisible="{Binding IsSettingsPage}"/>
+                    </Grid>
+                </Grid>
+            </Border>
+        </Grid>
+
+        <!-- ============================================================
+             STATUS BAR: the loaded solution on the left; on the right the page's counter (running services and their
+             CPU / RAM, or the frontend builds', or the test jobs') and the machine's CPU / RAM (tooltips carry the details). Replaces the old Resources panel of the sidebar.
+             ============================================================ -->
+        <Border Grid.Row="1" Classes="statusbar" ClipToBounds="True">
+            <Grid ColumnDefinitions="*,Auto" ClipToBounds="True">
+                <StackPanel Orientation="Horizontal" Spacing="7" ClipToBounds="True"
+                            ToolTip.Tip="{Binding SolutionPath}">
+                    <ic:FluentIcon Icon="FolderOpen" Classes="xs muted" VerticalAlignment="Center"/>
+                    <TextBlock Text="{Binding SolutionPath, FallbackValue='No solution loaded', TargetNullValue='No solution loaded'}"
+                               MaxWidth="520" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="12" Margin="16,0,0,0">
+                    <!-- The counter of the page shown (MainViewModel.UpdateStatusBar): running services on Services, the
+                         frontend builds on Frontend, the test jobs on Tests; hidden on Remote and Settings (HasStatusCounter).
+                         Static dots only (ok / building). -->
+                    <StackPanel Orientation="Horizontal" Spacing="12" IsVisible="{Binding HasStatusCounter}">
+                        <StackPanel Orientation="Horizontal" Spacing="7" Background="Transparent"
+                                    ToolTip.Tip="{Binding StatusActivityDetail}">
+                            <Ellipse Classes="dot" Classes.ok="{Binding StatusActivityOk}" Classes.building="{Binding StatusActivityBusy}"
+                                     Width="7" Height="7"/>
+                            <TextBlock Text="{Binding StatusActivityText}"/>
+                        </StackPanel>
+
+                        <Border Classes="vdivider"/>
+
+                        <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent"
+                                    ToolTip.Tip="{Binding StatusCpuDetail}">
+                            <TextBlock Classes="label" Text="{Binding StatusCpuLabel}"/>
+                            <TextBlock Classes="value" Text="{Binding StatusCpuText}"/>
+                        </StackPanel>
+                        <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent"
+                                    ToolTip.Tip="{Binding StatusRamDetail}">
+                            <TextBlock Classes="label" Text="RAM"/>
+                            <TextBlock Classes="value" Text="{Binding StatusRamText}"/>
+                        </StackPanel>
+
+                        <Border Classes="vdivider"/>
+                    </StackPanel>
+
+                    <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent"
+                                ToolTip.Tip="{Binding SystemCpuUsage, StringFormat='Machine CPU: {0:F1}% of all logical processors'}">
+                        <TextBlock Classes="label" Text="System CPU"/>
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding SystemCpuUsage}"/>
+                        <TextBlock Classes="value" Text="{Binding SystemCpuUsage, StringFormat='{}{0:F0}%'}" MinWidth="30"/>
+                    </StackPanel>
+                    <StackPanel Orientation="Horizontal" Spacing="6" Background="Transparent"
+                                ToolTip.Tip="{Binding SystemRamDetail}">
+                        <TextBlock Classes="label" Text="RAM"/>
+                        <ProgressBar Minimum="0" Maximum="100" Value="{Binding SystemRamUsage}"/>
+                        <TextBlock Classes="value" Text="{Binding SystemRamUsage, StringFormat='{}{0:F0}%'}" MinWidth="30"/>
+                    </StackPanel>
                 </StackPanel>
             </Grid>
         </Border>
-
-        <!-- ============================================================
-             MAIN CONTENT
-             ============================================================ -->
-        <Grid Grid.Column="1" RowDefinitions="Auto,*" Margin="26,20,26,24">
-
-            <!-- Top bar -->
-            <Grid Grid.Row="0" ColumnDefinitions="*,Auto" Margin="0,0,0,18">
-                <StackPanel Spacing="1" VerticalAlignment="Center">
-                    <TextBlock Text="{Binding PageTitle}" Classes="h1" FontSize="21"
-                               TextTrimming="CharacterEllipsis"/>
-                    <TextBlock Text="{Binding PageSubtitle}" Classes="caption"
-                               TextTrimming="CharacterEllipsis"/>
-                </StackPanel>
-
-                <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="8" VerticalAlignment="Center">
-                    <Border Classes="pill" IsVisible="{Binding ShowPageCounter}">
-                        <TextBlock Text="{Binding PageCounterText}"/>
-                    </Border>
-
-                    <!-- Search -->
-                    <Grid Width="240" IsVisible="{Binding IsServicesPage}">
-                        <TextBox x:Name="SearchBox" Classes="search"
-                                 Text="{Binding SearchText, Mode=TwoWay}"
-                                 PlaceholderText="Search services"/>
-                        <ic:FluentIcon Icon="Search"
-                                       Classes="sm muted"
-                                       HorizontalAlignment="Left"
-                                       VerticalAlignment="Center"
-                                       Margin="11,0,0,0"
-                                       IsHitTestVisible="False"/>
-                        <Button Classes="search-clear"
-                                Command="{Binding ClearSearchCommand}"
-                                IsVisible="{Binding HasSearchText}"
-                                ToolTip.Tip="Clear search">
-                            <ic:FluentIcon Icon="Dismiss" Classes="xs muted"/>
-                        </Button>
-                    </Grid>
-
-                    <!-- Collection actions -->
-                    <Button Classes="primary"
-                            IsVisible="{Binding IsServicesPage}"
-                            Command="{Binding RunCollectionCommand}"
-                            ToolTip.Tip="Start every service in the collection">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
-                            <TextBlock Text="Run collection"
-                                       Foreground="{Binding $parent[Button].Foreground}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Classes="danger-subtle"
-                            IsVisible="{Binding IsServicesPage}"
-                            Command="{Binding StopAllCommand}"
-                            ToolTip.Tip="Stop every running or starting service">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <ic:FluentIcon Icon="Stop" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
-                            <TextBlock Text="Stop all"
-                                       Foreground="{Binding $parent[Button].Foreground}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-
-                    <Button Classes="primary"
-                            IsVisible="{Binding IsRemotePage}"
-                            IsEnabled="{Binding IsEditingRemote, Converter={StaticResource InverseBoolConverter}}"
-                            Command="{Binding NewRemoteProfileCommand}"
-                            ToolTip.Tip="Create a new remote-access profile">
-                        <StackPanel Orientation="Horizontal" Spacing="7">
-                            <ic:FluentIcon Icon="Add" Classes="xs" VerticalAlignment="Center"/>
-                            <TextBlock Text="New profile"
-                                       Foreground="{Binding $parent[Button].Foreground}"
-                                       VerticalAlignment="Center"/>
-                        </StackPanel>
-                    </Button>
-                </StackPanel>
-            </Grid>
-
-            <!-- Page content -->
-            <Grid x:Name="PageHost" Grid.Row="1">
-                <Grid>
-                    <pages:ServicesPage IsVisible="{Binding IsServicesPage}"/>
-                    <pages:FrontendPage IsVisible="{Binding IsFrontendPage}"/>
-                    <pages:RemotePage IsVisible="{Binding IsRemotePage}"/>
-                    <pages:SettingsPage IsVisible="{Binding IsSettingsPage}"/>
-                    </Grid>
-                </Grid>
-        </Grid>
     </Grid>
 </UserControl>

@@ -36,11 +36,7 @@ public partial class MainViewModel
             foreach (var s in toStart) s.IsQueued = true;
             queued = toStart;
 
-            var gateway = toStart.FirstOrDefault(s => s.Name?.Contains("OcelotApiGw", StringComparison.OrdinalIgnoreCase) == true);
-            var necessary = toStart.Where(s => s != gateway && NecessaryServiceKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
-            var others = toStart.Except(necessary).Where(s => s != gateway).ToList();
-            var comm = others.Where(s => CommunicationKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
-            var regular = others.Except(comm).ToList();
+            var (gateway, necessary, regular, comm) = SplitStartStages(toStart);
 
             // Failures are collected and reported once; a dialog per service would stall the groups behind it.
             var failures = new List<(string Name, string Reason)>();
@@ -175,6 +171,23 @@ public partial class MainViewModel
         if (NecessaryServiceKeywords.Any(k => name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)) return "Core";
         if (name?.Contains("SignalR", StringComparison.OrdinalIgnoreCase) == true) return "Realtime";
         return "Service";
+    }
+
+    /// <summary>
+    /// The start stages of a collection run, in order: the gateway (the first OcelotApiGw), the necessary services
+    /// (<see cref="NecessaryServiceKeywords"/>), the regular services, and last the communication services
+    /// (<see cref="CommunicationKeywords"/>). <see cref="RunCollectionAsync"/> starts the stages one after the other and the
+    /// services of a stage in parallel.
+    /// </summary>
+    private static (Microservice? Gateway, List<Microservice> Necessary, List<Microservice> Regular, List<Microservice> Communication)
+        SplitStartStages(IReadOnlyList<Microservice> services)
+    {
+        var gateway = services.FirstOrDefault(s => s.Name?.Contains("OcelotApiGw", StringComparison.OrdinalIgnoreCase) == true);
+        var necessary = services.Where(s => s != gateway && NecessaryServiceKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
+        var others = services.Except(necessary).Where(s => s != gateway).ToList();
+        var comm = others.Where(s => CommunicationKeywords.Any(k => s.Name?.Contains(k, StringComparison.OrdinalIgnoreCase) == true)).ToList();
+        var regular = others.Except(comm).ToList();
+        return (gateway, necessary, regular, comm);
     }
 
     private static List<Microservice> GetNecessaryServices(List<Microservice> services) =>

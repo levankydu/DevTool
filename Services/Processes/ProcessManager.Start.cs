@@ -328,9 +328,9 @@ public partial class ProcessManager
     /// <summary>
     /// When the tool itself runs under <c>dotnet watch</c> (the dev loop), its environment carries that
     /// watcher's hot-reload agent variables. They belong to the tool's process, not to the services it
-    /// launches, so they are removed from the child environment.
+    /// launches, so they are removed from the child environment. Also used for the <c>dotnet test</c> runs of the Tests page.
     /// </summary>
-    private static void RemoveInheritedWatchEnvironment(ProcessStartInfo startInfo)
+    internal static void RemoveInheritedWatchEnvironment(ProcessStartInfo startInfo)
     {
         var env = startInfo.Environment;
         if (!env.ContainsKey("DOTNET_WATCH")) return;

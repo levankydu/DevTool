@@ -21,19 +21,17 @@ namespace PathwayDevTool.Views;
 /// </summary>
 internal sealed class ReorderDrag
 {
-    // A card sits in its list slot with Margin="14,8,14,20" (room around it for the hover lift and the glow, which is cut
-    // off at the slot's edge), so a slot starts 8 px above the card: the drop bar begins 4 px below the card's top edge, i.e.
-    // 12 px below the slot's. Keep these in step with the card templates' Margin.
-    private const double SlotMarginLeft = 14;
-    private const double SlotMarginTop = 8;
-    private const double SlotMarginRight = 14;
-    private const double SlotMarginBottom = 20;
-    private const double CardTopInset = SlotMarginTop + 4;
+    // A card sits in its list slot (a ResponsiveWrapPanel slot) with Margin="0,0,12,12": the gap to the
+    // next card is on its right and below it. Keep these in step with the card templates' Margin.
+    private const double SlotMarginLeft = 0;
+    private const double SlotMarginTop = 0;
+    private const double SlotMarginRight = 12;
+    private const double SlotMarginBottom = 12;
 
-    // The List layout: a row sits in a vertical StackPanel with Margin="14,0,14,6". Keep these in step with that Margin.
-    private const double RowMarginLeft = 14;
-    private const double RowMarginRight = 14;
-    private const double RowMarginBottom = 6;
+    // The List layout: a row sits in a vertical StackPanel with Margin="0,0,12,4". Keep these in step with that Margin.
+    private const double RowMarginLeft = 0;
+    private const double RowMarginRight = 12;
+    private const double RowMarginBottom = 4;
     private const double RowIndicatorThickness = 3;
 
     private const double DragThreshold = 6;
@@ -45,6 +43,7 @@ internal sealed class ReorderDrag
 
     private readonly Border _indicator;
     private readonly Action<object, int> _onDrop;
+    private readonly Action<object>? _onClick;
 
     private Border? _card;
     private object? _item;
@@ -59,10 +58,13 @@ internal sealed class ReorderDrag
 
     /// <param name="indicator">The bar that shows where the card would land; its parent panel is the coordinate space it is placed in.</param>
     /// <param name="onDrop">Called on release with the dragged item and its index among the other items of its list.</param>
-    public ReorderDrag(Border indicator, Action<object, int> onDrop)
+    /// <param name="onClick">Called when the card is pressed and released without moving past the drag threshold (a plain
+    /// click on the card's body: a press on a button or a drop-down inside it never reaches this helper).</param>
+    public ReorderDrag(Border indicator, Action<object, int> onDrop, Action<object>? onClick = null)
     {
         _indicator = indicator;
         _onDrop = onDrop;
+        _onClick = onClick;
     }
 
     private Panel? Host => _indicator.Parent as Panel;
@@ -124,6 +126,11 @@ internal sealed class ReorderDrag
         if (!_active)
         {
             Reset();
+            if (_onClick is not null)
+            {
+                _onClick(item);
+                e.Handled = true;
+            }
             return;
         }
 
@@ -147,7 +154,7 @@ internal sealed class ReorderDrag
         if (_card is null) return;
 
         _active = true;
-        // "dragging" first: it drops the hover-lift transform transition, so the card follows the pointer at once.
+        // "dragging": the card floats above the list (a shadow, Styles/Surfaces.axaml) while it follows the pointer.
         _card.Classes.Add("dragging");
         _card.Opacity = 0.55;
         _card.RenderTransform = new TranslateTransform();
@@ -292,27 +299,21 @@ internal sealed class ReorderDrag
         if (index < others.Count)
         {
             bounds = others[index].Bounds;
-            left = bounds.X + (SlotMarginLeft - SlotMarginRight) / 2 - 1.5; // centred in the gap before this card
-            top = panelOrigin.Value.Y + bounds.Y + CardTopInset;
+            // Centred in the gap before this card (the previous slot's right margin); the first card of a line has no gap
+            // before it, so the bar sits on its left edge.
+            left = bounds.X - (SlotMarginRight - SlotMarginLeft) / 2 - 1.5;
+            top = panelOrigin.Value.Y + bounds.Y + SlotMarginTop;
         }
         else
         {
             bounds = others[^1].Bounds;
-            var after = bounds.X + bounds.Width + 5;
-            if (after + 3 <= panel.Bounds.Width)
-            {
-                left = after;
-                top = panelOrigin.Value.Y + bounds.Y + CardTopInset;
-            }
-            else
-            {
-                left = SlotMarginLeft / 2 - 1.5;
-                top = panelOrigin.Value.Y + bounds.Bottom + CardTopInset + 5;
-            }
+            // After the last card: in the gap on its right (inside its own slot).
+            left = bounds.Right - SlotMarginRight / 2 - 1.5;
+            top = panelOrigin.Value.Y + bounds.Y + SlotMarginTop;
         }
 
-        _indicator.Margin = new Thickness(panelOrigin.Value.X + Math.Max(left, 2), top, 0, 0);
-        _indicator.Height = Math.Max(bounds.Height - SlotMarginTop - SlotMarginBottom + 4, 24);
+        _indicator.Margin = new Thickness(panelOrigin.Value.X + Math.Max(left, 0), top, 0, 0);
+        _indicator.Height = Math.Max(bounds.Height - SlotMarginTop - SlotMarginBottom, 24);
         _indicator.IsVisible = true;
     }
 
@@ -329,7 +330,7 @@ internal sealed class ReorderDrag
 
         if (_card is not null)
         {
-            // Clear, not reset: a local value (even null / 1) would keep overriding the hover-lift style afterwards.
+            // Clear, not reset: a local value (even null / 1) would keep overriding the item styles afterwards.
             _card.ClearValue(Visual.OpacityProperty);
             _card.ClearValue(Visual.RenderTransformProperty);
             _card.Classes.Remove("dragging");

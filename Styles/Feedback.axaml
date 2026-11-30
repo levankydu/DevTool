@@ -16,6 +16,16 @@
         <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
         <Setter Property="views:Pulse.IsActive" Value="True"/>
     </Style>
+    <!-- The same green without the pulse: the service cards (their glowing border already says "running", and a pulse inside
+         a glowing card redraws its shadow ten times a second), the inspector and the status bar. Only the rows of the List
+         layout breathe. -->
+    <Style Selector="Ellipse.dot.ok">
+        <Setter Property="Fill" Value="{DynamicResource SuccessBrush}"/>
+    </Style>
+    <Style Selector="Ellipse.dot.lg">
+        <Setter Property="Width" Value="10"/>
+        <Setter Property="Height" Value="10"/>
+    </Style>
     <Style Selector="Ellipse.dot.building">
         <Setter Property="Fill" Value="{DynamicResource WarningBrush}"/>
     </Style>

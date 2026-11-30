@@ -1,6 +1,6 @@
 # Keep line endings deterministic across machines and editors:
-# source is LF in the repo and in the working tree; Windows scripts stay CRLF.
-* text=auto eol=lf
+# the repo stores LF; the working tree is CRLF (Windows development, the user's choice 2026-11-30).
+# Shell scripts stay LF everywhere: they run on Linux, where CRLF breaks them.
+* text=auto eol=crlf
 
-*.cmd text eol=crlf
-*.sln text eol=crlf
+*.sh text eol=lf

@@ -40,6 +40,10 @@ namespace PathwayDevTool.Models
         [ObservableProperty]
         private bool exposeProcessId;
 
+        /// <summary>The service shown in the Services page's inspector (its card / row gets the "selected" look). UI state only.</summary>
+        [ObservableProperty]
+        private bool isSelected;
+
         [ObservableProperty]
         [NotifyPropertyChangedFor(nameof(CollectionButtonText))]
         [NotifyPropertyChangedFor(nameof(CollectionActionText))]
@@ -69,6 +73,12 @@ namespace PathwayDevTool.Models
 
         /// <summary>Port declared in launchSettings.json (available even while stopped).</summary>
         public int ConfiguredPort { get; set; }
+
+        /// <summary>From the project file (<c>TargetFramework</c> or <c>TargetFrameworks</c>); null when it is set elsewhere.</summary>
+        public string? TargetFramework { get; init; }
+
+        /// <summary>The inspector's framework tag: "net8.0", or a dash when the project file does not say.</summary>
+        public string TargetFrameworkText => string.IsNullOrEmpty(TargetFramework) ? "–" : TargetFramework;
 
         /// <summary>Project path relative to the solution root, for compact display.</summary>
         public string? RelativeProjectPath { get; set; }
@@ -153,6 +163,9 @@ namespace PathwayDevTool.Models
         /// <summary>The main card button stops the running service (red Stop).</summary>
         public bool IsStopAction => IsRunning && !IsStartPending;
 
+        /// <summary>CPU and RAM in one line for a compact card ("2.1% · 88 MB"), or the state while not running.</summary>
+        public string MetricsLine => IsRunning ? $"{CpuText} · {RamText}" : StatusText;
+
         // Metrics are only meaningful while the service runs; a stopped card shows dashes, never a stale reading.
         public string CpuText => IsRunning && HasCpuSample ? $"{CpuUsage:F1}%" : "–";
         public string RamText => IsRunning && RamUsageMB > 0 ? $"{RamUsageMB:F0} MB" : "–";
@@ -160,9 +173,23 @@ namespace PathwayDevTool.Models
         /// <summary>The port the service listens on while running, otherwise the one from launchSettings.json.</summary>
         public int DisplayPort => IsRunning && Port > 0 ? Port : ConfiguredPort;
 
-        partial void OnCpuUsageChanged(double value) => OnPropertyChanged(nameof(CpuText));
-        partial void OnHasCpuSampleChanged(bool value) => OnPropertyChanged(nameof(CpuText));
-        partial void OnRamUsageMBChanged(double value) => OnPropertyChanged(nameof(RamText));
+        partial void OnCpuUsageChanged(double value)
+        {
+            OnPropertyChanged(nameof(CpuText));
+            OnPropertyChanged(nameof(MetricsLine));
+        }
+
+        partial void OnHasCpuSampleChanged(bool value)
+        {
+            OnPropertyChanged(nameof(CpuText));
+            OnPropertyChanged(nameof(MetricsLine));
+        }
+
+        partial void OnRamUsageMBChanged(double value)
+        {
+            OnPropertyChanged(nameof(RamText));
+            OnPropertyChanged(nameof(MetricsLine));
+        }
         partial void OnPortChanged(int value) => OnPropertyChanged(nameof(DisplayPort));
 
         partial void OnProcessIdChanged(int value)
@@ -210,6 +237,7 @@ namespace PathwayDevTool.Models
             OnPropertyChanged(nameof(CpuText));
             OnPropertyChanged(nameof(RamText));
             OnPropertyChanged(nameof(DisplayPort));
+            OnPropertyChanged(nameof(MetricsLine));
         }
     }
 }

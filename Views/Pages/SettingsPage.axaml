@@ -118,12 +118,12 @@
 
                     <Border Height="1" Background="{DynamicResource StrokeSubtleBrush}"/>
 
-                    <!-- Item layout: one choice for the Services, Frontend and Remote pages. Each tile is a miniature of the
+                    <!-- Item layout: one choice for the Services, Tests, Frontend and Remote pages. Each tile is a miniature of the
                          layout (drawn with borders, so it follows the theme) above a label; the chosen one takes the accent. -->
                     <StackPanel Spacing="10">
                         <StackPanel Spacing="3">
                             <TextBlock Text="Item layout" FontSize="13"/>
-                            <TextBlock Text="Show services, frontends and remote servers as cards or as list rows."
+                            <TextBlock Text="Show services, test projects, frontends and remote servers as cards or as list rows."
                                        Classes="caption"/>
                         </StackPanel>
 
@@ -267,7 +267,7 @@
                         <Border Classes="keycap" HorizontalAlignment="Left">
                             <TextBlock Text="Esc" Classes="mono"/>
                         </Border>
-                        <TextBlock Grid.Column="1" Text="Clear the service search"
+                        <TextBlock Grid.Column="1" Text="Clear the service search, or close the service or test inspector"
                                    Classes="subtitle" VerticalAlignment="Center"/>
                     </Grid>
                 </StackPanel>
@@ -309,7 +309,7 @@
                     <Grid ColumnDefinitions="*,Auto">
                         <StackPanel Spacing="3">
                             <TextBlock Text="Expose Process ID" FontSize="13"/>
-                            <TextBlock Text="Show the real process ID of each running service on its card, so a debugger can attach to it. When off, the PID shows – instead. Applies to services started after changing it."
+                            <TextBlock Text="Show the real process ID of each running service in the Services inspector, so a debugger can attach to it. When off, the PID shows – instead. Applies to services started after changing it."
                                 Classes="caption"/>
                         </StackPanel>
                         <ToggleSwitch Grid.Column="1" IsChecked="{Binding ExposeProcessId}"
@@ -335,14 +335,14 @@
                     </StackPanel>
                     <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="6"
                                 VerticalAlignment="Center">
-                        <Button Classes="secondary action" 
+                        <Button Classes="secondary action"
                                 Command="{Binding AboutCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <ic:FluentIcon Icon="Info" Classes="xs"/>
                                 <TextBlock Text="About" VerticalAlignment="Center"/>
                             </StackPanel>
                         </Button>
-                        <Button Classes="danger-subtle action" 
+                        <Button Classes="danger-subtle action"
                                 Command="{Binding ExitCommand}">
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <ic:FluentIcon Icon="SignOut" Classes="xs"/>

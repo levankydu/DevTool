@@ -6,6 +6,7 @@ using PathwayDevTool.Models;
 using PathwayDevTool.Services.Detection;
 using PathwayDevTool.Services.Logging;
 using PathwayDevTool.Services.Processes;
+using PathwayDevTool.Services.Testing;
 using PathwayDevTool.Services.Ui;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
@@ -28,15 +29,12 @@ public partial class MainViewModel
     public int TotalServicesCount => Services.Count;
     public bool HasAnyServices => Services.Count > 0;
 
-    public string ShownEmptyText => string.IsNullOrWhiteSpace(SearchText)
-        ? "Load a solution folder to discover services."
-        : $"No services match \u201c{SearchText}\u201d.";
+    public string ShownEmptyText =>
+        !IsLoaded ? "Load a solution folder to discover services."
+        : !string.IsNullOrWhiteSpace(SearchText) ? $"No services match \u201c{SearchText}\u201d."
+        : "This solution has no services under src/.";
 
     public string LoadActionText => IsLoaded ? "Unload solution" : "Load solution";
-
-    // Running / stopped among the cards the page shows (search applied), for the counter pill in the top bar.
-    private int _shownRunningCount;
-    private int _shownStoppedCount;
 
     #region Open log in a terminal
 
@@ -48,7 +46,7 @@ public partial class MainViewModel
     {
         try
         {
-            LogTerminal.Open(title, logPath);
+            await LogTerminal.OpenAsync(title, logPath);
         }
         catch (Exception ex)
         {
@@ -83,8 +81,6 @@ public partial class MainViewModel
             SyncList(ShownCollectionServices, ApplyOrder(visible.Where(s => s.IsInCollection), _itemOrder.Collection, s => s.Name));
             SyncList(ShownOtherServices, ApplyOrder(visible.Where(s => !s.IsInCollection), _itemOrder.Others, s => s.Name));
 
-            _shownRunningCount = visible.Count(s => s.IsRunning);
-            _shownStoppedCount = visible.Count - _shownRunningCount;
             RunningServicesCount = Services.Count(s => s.IsRunning);
 
             NotifyStateChanged();
@@ -117,7 +113,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(RunningSummaryText));
         OnPropertyChanged(nameof(HasAnyServices));
         OnPropertyChanged(nameof(ShownEmptyText));
-        OnPropertyChanged(nameof(PageCounterText));
+        OnPropertyChanged(nameof(PageSummaryText));
     }
 
     #endregion
@@ -143,7 +139,7 @@ public partial class MainViewModel
         }
         else if (e.PropertyName is nameof(Microservice.IsStarting) or nameof(Microservice.IsQueued))
         {
-            // Starting and queued services count for "Stop all", but they are not in the Running list, so no list refresh.
+            // Starting and queued services count for "Stop all" and "Run collection".
             NotifyRunCommandsChanged();
         }
     }
@@ -204,13 +200,14 @@ public partial class MainViewModel
             try { p.FileWatcher?.Dispose(); } catch { }
         }
 
+        SelectedService = null;
+        // Stops the test runs (queued and running) and empties the Tests page.
+        ClearTestProjects();
         Services.Clear();
         CollectionServices.Clear();
         FrontendProjects.Clear();
         ShownCollectionServices.Clear();
         ShownOtherServices.Clear();
-        _shownRunningCount = 0;
-        _shownStoppedCount = 0;
         RunningServicesCount = 0;
         SolutionPath = null;
         IsLoaded = false;
@@ -223,15 +220,22 @@ public partial class MainViewModel
     {
         try
         {
+            SelectedService = null;
             Services.Clear();
 
-            var detected = await Task.Run(() =>
+            var (detected, testProjects) = await Task.Run(() =>
             {
                 var groups = _detector.Detect(SolutionPath!);
                 // Read every launchSettings.json here, off the UI thread: the loop below then finds the ports cached.
                 foreach (var project in groups.SelectMany(g => g.Projects ?? []))
                     ProcessManager.GetPortFromLaunchSettings(project.ProjectPath);
-                return groups;
+                // The test projects, the service each one tests, and their saved test cases (Tests page).
+                var tests = TestProjectDetector.Detect(SolutionPath!, [.. groups.SelectMany(g => g.Projects ?? [])]);
+                foreach (var test in tests)
+                {
+                    if (TestCaseStore.Load(test.Key, test.Name) is { } cases) test.SetCases(cases);
+                }
+                return (groups, tests);
             });
             var allServices = detected.SelectMany(g => g.Projects ?? []).ToList();
             foreach (var svc in allServices)
@@ -261,6 +265,8 @@ public partial class MainViewModel
                 Services.Clear();
                 foreach (var svc in resorted) Services.Add(svc);
             }
+
+            ShowTestProjects(testProjects);
 
             var frontendProjects = await Task.Run(() => FrontendDetector.DetectFrontendProjects(SolutionPath!));
             FrontendProjects.Clear();
@@ -430,10 +436,13 @@ public partial class MainViewModel
 
     public void Cleanup()
     {
+        // On Windows the job object would end a test run anyway; on Linux this is what stops it on a normal close.
+        StopAllTestRuns();
         ClearQueuedServices();
         _processManager.StopAll(Services);
         _processManager.CloseLogs();
         _systemTimer?.Stop();
+        _outputTimer?.Stop();
         // A reading still on its way back from the thread pool must not be applied to a view model that is closing.
         _monitoringStopped = true;
 
@@ -520,13 +529,7 @@ public partial class MainViewModel
             return;
         }
 
-        var p = service.Port > 0 ? service.Port : service.ConfiguredPort;
-        var url = CheckType(service) switch
-        {
-            ServiceType.Web or ServiceType.Gateway => $"https://localhost:{p}",
-            ServiceType.Api or ServiceType.SignalR => $"https://localhost:{p}/swagger/index.html",
-            _ => $"https://localhost:{p}"
-        };
+        var url = ServiceUrl(service);
 
         try
         {
@@ -536,6 +539,20 @@ public partial class MainViewModel
         {
             await _dialog.ShowMessageAsync($"Could not open {url}:\n\n{ex.Message}", "Open in browser", MessageIcon.Error);
         }
+    }
+
+    /// <summary>
+    /// The page "Open in browser" opens: the site of a Web app or the gateway, the swagger page of an API. Uses the port the
+    /// service listens on while it runs, otherwise the one from launchSettings.json (shown in the inspector while stopped).
+    /// </summary>
+    internal static string ServiceUrl(Microservice service)
+    {
+        var p = service.DisplayPort;
+        return CheckType(service) switch
+        {
+            ServiceType.Api or ServiceType.SignalR => $"https://localhost:{p}/swagger/index.html",
+            _ => $"https://localhost:{p}"
+        };
     }
 
     #endregion

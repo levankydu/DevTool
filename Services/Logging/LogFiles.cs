@@ -20,6 +20,9 @@ public static class LogFiles
 
     public static string PathForFrontend(string? name) => Combine("frontend-" + Sanitize(name));
 
+    /// <summary>The log of a test project's runs; <paramref name="stem"/> is its <c>TestProject.FileStem</c> (unique).</summary>
+    public static string PathForTests(string? stem) => Combine("test-" + Sanitize(stem));
+
     /// <summary>Creates the folder and an empty file so a terminal can open it before the first run.</summary>
     public static void EnsureFile(string path)
     {
@@ -50,6 +53,42 @@ public static class LogFiles
         catch (Exception ex)
         {
             Debug.WriteLine($"[LogFiles] {ex.Message}");
+        }
+    }
+
+    /// <summary>
+    /// The last run recorded in a log file: the lines after its final <c>===== … started … =====</c> header (the header
+    /// included), at most <paramref name="maxLines"/>, read from the file's last 256 KB with shared access. Empty when
+    /// the file does not exist or cannot be read. Call it off the UI thread.
+    /// </summary>
+    public static string ReadLastRun(string path, int maxLines, int maxLineLength)
+    {
+        try
+        {
+            if (!File.Exists(path)) return "";
+
+            using var stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+            const int window = 256 * 1024;
+            if (stream.Length > window) stream.Seek(-window, SeekOrigin.End);
+            using var reader = new StreamReader(stream, new UTF8Encoding(false));
+            var lines = reader.ReadToEnd().Replace("\r", "").Split('\n').ToList();
+
+            // The window may start mid-line; that partial first line is dropped unless the window covers the whole file.
+            if (stream.Length > window && lines.Count > 0) lines.RemoveAt(0);
+
+            int header = lines.FindLastIndex(l => l.StartsWith("===== ", StringComparison.Ordinal) && l.Contains(" started ", StringComparison.Ordinal));
+            var run = header >= 0 ? lines.Skip(header) : lines;
+            var kept = run.ToList();
+            while (kept.Count > 0 && kept[^1].Length == 0) kept.RemoveAt(kept.Count - 1);
+
+            return string.Join('\n', kept
+                .Skip(Math.Max(0, kept.Count - maxLines))
+                .Select(l => l.Length > maxLineLength ? l[..maxLineLength] + "…" : l));
+        }
+        catch (Exception ex)
+        {
+            Debug.WriteLine($"[LogFiles] Cannot read {path}: {ex.Message}");
+            return "";
         }
     }
 

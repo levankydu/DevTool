@@ -51,7 +51,7 @@ public partial class MainViewModel
     {
         RemoteProfilesCount = RemoteProfiles.Count;
         OnPropertyChanged(nameof(HasRemoteProfiles));
-        OnPropertyChanged(nameof(PageCounterText));
+        OnPropertyChanged(nameof(PageSummaryText));
         RebuildRemoteCategoryProfiles();
     }
 
@@ -75,7 +75,7 @@ public partial class MainViewModel
         OnPropertyChanged(nameof(HasRemoteCategoryProfiles));
         OnPropertyChanged(nameof(ShowRemoteCategoryEmpty));
         OnPropertyChanged(nameof(RemoteCategoryEmptyText));
-        OnPropertyChanged(nameof(PageCounterText));
+        OnPropertyChanged(nameof(PageSummaryText));
     }
 
     public void ReorderRemoteProfile(RemoteProfile? profile, int filteredTarget)
@@ -186,13 +186,13 @@ public partial class MainViewModel
     }
 
     [RelayCommand]
-    private void ConnectRemoteProfile(RemoteProfile? profile)
+    private async Task ConnectRemoteProfile(RemoteProfile? profile)
     {
         if (profile == null) return;
 
         try
         {
-            RemoteLauncher.Launch(profile);
+            await RemoteLauncher.LaunchAsync(profile);
         }
         catch (Exception ex)
         {

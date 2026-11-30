@@ -155,6 +155,9 @@ public partial class MainViewModel
         project.BuildProgress = 0;
         project.BuildCancellation = new CancellationTokenSource();
         var buildStart = DateTime.Now;
+        // The root process of each step (npm install, the build), measured for the Frontend page's counter in the status bar.
+        var stepProcessIds = new List<int>();
+        UpdateStatusBar();
 
         // Everything the build prints goes to a log file; the Console button opens it in a terminal. It is
         // flushed per line because a terminal is usually following it while the build runs.
@@ -210,6 +213,8 @@ public partial class MainViewModel
                 if (install != null)
                 {
                     project.BuildProcess = install;
+                    stepProcessIds.Add(install.Id);
+                    _buildProcessIds.Add(install.Id);
                     install.OutputDataReceived += (_, e) =>
                     {
                         if (!string.IsNullOrEmpty(e.Data)) log.WriteLine(e.Data);
@@ -221,6 +226,8 @@ public partial class MainViewModel
                     install.BeginOutputReadLine();
                     install.BeginErrorReadLine();
                     await install.WaitForExitAsync(project.BuildCancellation.Token);
+                    // Ended: its PID must not be measured while the build runs (it could be reused by another process).
+                    _buildProcessIds.Remove(install.Id);
 
                     if (install.ExitCode != 0)
                     {
@@ -322,6 +329,8 @@ public partial class MainViewModel
             if (build != null)
             {
                 project.BuildProcess = build;
+                stepProcessIds.Add(build.Id);
+                _buildProcessIds.Add(build.Id);
                 build.OutputDataReceived += (_, e) =>
                 {
                     if (!string.IsNullOrEmpty(e.Data)) log.WriteLine(e.Data);
@@ -369,6 +378,8 @@ public partial class MainViewModel
         {
             project.IsBuilding = false;
             project.BuildProcess = null;
+            foreach (int id in stepProcessIds) _buildProcessIds.Remove(id);
+            UpdateStatusBar();
             _buildLogs.Remove(projectKey);
             project.BuildCancellation?.Dispose();
             project.BuildCancellation = null;
