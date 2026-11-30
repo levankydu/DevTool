@@ -36,7 +36,7 @@ public partial class MainViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(LoadActionText))]
-    [NotifyPropertyChangedFor(nameof(PageSubtitle))]
+    [NotifyPropertyChangedFor(nameof(PageSummaryText))]
     private bool isLoaded;
 
     [ObservableProperty]
@@ -99,13 +99,14 @@ public partial class MainViewModel : ObservableObject
     {
         try
         {
-            var (saveRecent, lastPath, hotReload, exposeProcessId, darkMode, itemOrder, frontendModules) = await Task.Run(() =>
+            var (saveRecent, lastPath, hotReload, exposeProcessId, darkMode, itemOrder, frontendModules, testResults) = await Task.Run(() =>
                 (_settings.LoadSaveRecentPaths(), _settings.LoadLastPath(), _settings.LoadApplyHotReload(), _settings.LoadExposeProcessId(), _settings.LoadIsDarkMode(),
-                 _settings.LoadItemOrder(), _settings.LoadFrontendModules()));
+                 _settings.LoadItemOrder(), _settings.LoadFrontendModules(), _settings.LoadTestResults()));
 
-            // Before the first LoadServicesAsync, so the very first refresh already shows the saved order.
+            // Before the first LoadServicesAsync, so the very first refresh already shows the saved order and test results.
             _itemOrder = itemOrder;
             _frontendModules = frontendModules;
+            _testResults = testResults;
             SaveRecentPaths = saveRecent;
             ApplyHotReload = hotReload;
             ExposeProcessId = exposeProcessId;

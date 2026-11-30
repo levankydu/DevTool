@@ -2,7 +2,18 @@
         xmlns:ic="using:FluentIcons.Avalonia"
         xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
-    <!-- ===================== Cards / badges / pills ===================== -->
+    <!-- ===================== Frame, sheet, cards ===================== -->
+
+    <!-- The content sheet of the main window: one rounded panel, inset in the frame (title bar, sidebar, status bar all
+         share AppBackground), holding the top bar and the page. -->
+    <Style Selector="Border.sheet">
+        <Setter Property="Background" Value="{DynamicResource SheetBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+
+    <!-- An elevated card (the remote-profile editor): a soft shadow under it. -->
     <Style Selector="Border.card">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
@@ -10,54 +21,68 @@
         <Setter Property="CornerRadius" Value="10"/>
         <Setter Property="BoxShadow" Value="0 2 12 0 #26000000"/>
     </Style>
-    <!-- The surface of every page card (services, remote, frontend, settings, the Resources panel). It is the card
-         color, not ControlFill, so buttons and inputs placed on it stand out from it. -->
+    <!-- The surface of every page card (list cards and rows, the inspector, the Settings cards): flat, no shadow. It is the
+         card color, not ControlFill, so the buttons and inputs placed on it stand out from it. -->
     <Style Selector="Border.card.inner">
         <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
         <Setter Property="BoxShadow" Value="none"/>
         <Setter Property="CornerRadius" Value="8"/>
     </Style>
 
-    <!-- ===== List cards (services, remote servers, frontends) =====
-         .tinted: a wash of color from the top-left corner (Colors.axaml CardTint*); service cards add their group.
-         .hover-lift: on hover the card rises 3 px, its shadow deepens and its border brightens (180 ms, ease-out).
-         .dragging (set in code by Views/ReorderDrag.cs while a card is dragged): no transform transition, so the card
-         follows the pointer without lag. The selectors carry .card.inner so they outrank its "BoxShadow none". -->
-    <Style Selector="Border.card.inner.tinted">
-        <Setter Property="Background" Value="{DynamicResource CardTintBrush}"/>
-    </Style>
-    <Style Selector="Border.card.inner.tinted.core">
-        <Setter Property="Background" Value="{DynamicResource CardTintCoreBrush}"/>
-    </Style>
-    <Style Selector="Border.card.inner.tinted.gateway">
-        <Setter Property="Background" Value="{DynamicResource CardTintGatewayBrush}"/>
-    </Style>
-    <Style Selector="Border.card.inner.tinted.realtime">
-        <Setter Property="Background" Value="{DynamicResource CardTintRealtimeBrush}"/>
-    </Style>
-
-    <Style Selector="Border.card.inner.hover-lift">
-        <Setter Property="RenderTransform" Value="translateY(0px)"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadow}"/>
+    <!-- ===== Items of the list pages (cards and rows of Services, Frontend, Remote servers) =====
+         .item: brighter fill and border on hover (120 ms), nothing moves. .selected (Services: the service shown in the
+         inspector): a faint accent fill with an accent outline. .dragging (set in code by Views/ReorderDrag.cs while the item
+         is dragged): it floats above the list with a shadow. The selectors carry .card.inner so they outrank its
+         "BoxShadow none". -->
+    <Style Selector="Border.card.inner.item">
         <Setter Property="Transitions">
             <Transitions>
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
-                <TransformOperationsTransition Property="RenderTransform" Duration="0:0:0.18" Easing="CubicEaseOut"/>
-                <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18" Easing="CubicEaseOut"/>
+                <BrushTransition Property="Background" Duration="0:0:0.12"/>
+                <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
+                <BoxShadowsTransition Property="BoxShadow" Duration="0:0:0.18"/>
             </Transitions>
         </Setter>
     </Style>
-    <Style Selector="Border.card.inner.hover-lift:pointerover">
-        <Setter Property="RenderTransform" Value="translateY(-3px)"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadowHover}"/>
+    <Style Selector="Border.card.inner.item:pointerover">
+        <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
         <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
     </Style>
-    <Style Selector="Border.card.inner.hover-lift.dragging">
-        <Setter Property="Transitions">
-            <Transitions>
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.18"/>
-            </Transitions>
-        </Setter>
+    <!-- An item a click selects (Services): the hand cursor says so. Frontend and Remote items are only dragged. -->
+    <Style Selector="Border.card.inner.item.selectable">
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Border.card.inner.item.selected">
+        <Setter Property="Background" Value="{DynamicResource SelectionFillBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource SelectionStrokeBrush}"/>
+    </Style>
+    <!-- The state of a service card on its border: a green glowing border while it runs, amber while it starts or restarts
+         under dotnet watch. Declared after .selected so the state border is never covered by the selection outline (the
+         user asked for it: a selected running card read as not running); the selected card keeps the selection fill.
+         Declared before .dragging, so a dragged card keeps its drag shadow. A BoxShadow is clipped by the element's own
+         ClipToBounds, so a glowing card clips its content Grid instead. -->
+    <Style Selector="Border.card.inner.item.state-running">
+        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
+        <Setter Property="BoxShadow" Value="{DynamicResource StateGlowSuccess}"/>
+    </Style>
+    <Style Selector="Border.card.inner.item.state-running:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource SuccessTextBrush}"/>
+        <Setter Property="BoxShadow" Value="{DynamicResource StateGlowSuccessHover}"/>
+    </Style>
+    <Style Selector="Border.card.inner.item.state-starting">
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
+        <Setter Property="BoxShadow" Value="{DynamicResource StateGlowWarning}"/>
+    </Style>
+    <Style Selector="Border.card.inner.item.state-starting:pointerover">
+        <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}"/>
+        <Setter Property="BoxShadow" Value="{DynamicResource StateGlowWarningHover}"/>
+    </Style>
+    <Style Selector="Border.card.inner.item.dragging">
+        <Setter Property="BoxShadow" Value="{DynamicResource DragShadow}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
+    </Style>
+    <!-- A row of the List layout: one line, at least 44 px high. -->
+    <Style Selector="Border.card.inner.row">
+        <Setter Property="MinHeight" Value="44"/>
     </Style>
 
     <!-- The bar that shows where a dragged card or row would land (Views/ReorderDrag.cs places it; one per list page, in the
@@ -72,135 +97,10 @@
         <Setter Property="BoxShadow" Value="0 0 8 0 #556564DB"/>
     </Style>
 
-    <!-- Icon tile and group pill of a service card: the accent for Service, the group hue otherwise. -->
-    <Style Selector="Border.group-tile">
-        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
-    </Style>
-    <Style Selector="Border.group-tile ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group">
-        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
-        <Setter Property="BorderBrush" Value="Transparent"/>
-    </Style>
-    <Style Selector="Border.pill.group TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
-    </Style>
-    <!-- Core (sky) -->
-    <Style Selector="Border.group-tile.core">
-        <Setter Property="Background" Value="{DynamicResource GroupCoreSubtleBrush}"/>
-    </Style>
-    <Style Selector="Border.group-tile.core ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource GroupCoreTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.core">
-        <Setter Property="Background" Value="{DynamicResource GroupCoreSubtleBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.core TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource GroupCoreTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.core ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource GroupCoreTextBrush}"/>
-    </Style>
-    <!-- Gateway (purple) -->
-    <Style Selector="Border.group-tile.gateway">
-        <Setter Property="Background" Value="{DynamicResource GroupGatewaySubtleBrush}"/>
-    </Style>
-    <Style Selector="Border.group-tile.gateway ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource GroupGatewayTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.gateway">
-        <Setter Property="Background" Value="{DynamicResource GroupGatewaySubtleBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.gateway TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource GroupGatewayTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.gateway ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource GroupGatewayTextBrush}"/>
-    </Style>
-    <!-- Realtime (pink) -->
-    <Style Selector="Border.group-tile.realtime">
-        <Setter Property="Background" Value="{DynamicResource GroupRealtimeSubtleBrush}"/>
-    </Style>
-    <Style Selector="Border.group-tile.realtime ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource GroupRealtimeTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.realtime">
-        <Setter Property="Background" Value="{DynamicResource GroupRealtimeSubtleBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.realtime TextBlock">
-        <Setter Property="Foreground" Value="{DynamicResource GroupRealtimeTextBrush}"/>
-    </Style>
-    <Style Selector="Border.pill.group.realtime ic|FluentIcon">
-        <Setter Property="Foreground" Value="{DynamicResource GroupRealtimeTextBrush}"/>
-    </Style>
-
-    <Style Selector="Border.card.inner.service.in-collection">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentStrokeBrush}"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadowAccent}"/>
-    </Style>
-    <Style Selector="Border.card.inner.service.in-collection:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource AccentStrokeHoverBrush}"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadowAccentHover}"/>
-    </Style>
-    <!-- Service state on the card border. Declared after the collection rules so it wins over the collection accent (the
-         check button still shows membership): green once the service runs, the start-up progress bar's amber while it
-         starts or restarts under dotnet watch. The hover-lift BrushTransition animates the change. -->
-    <Style Selector="Border.card.inner.service.state-running">
-        <Setter Property="BorderBrush" Value="{DynamicResource SuccessBrush}"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadowSuccess}"/>
-    </Style>
-    <Style Selector="Border.card.inner.service.state-running:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource SuccessTextBrush}"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadowSuccessHover}"/>
-    </Style>
-    <Style Selector="Border.card.inner.service.state-starting">
-        <Setter Property="BorderBrush" Value="{DynamicResource WarningBrush}"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadowWarning}"/>
-    </Style>
-    <Style Selector="Border.card.inner.service.state-starting:pointerover">
-        <Setter Property="BorderBrush" Value="{DynamicResource WarningTextBrush}"/>
-        <Setter Property="BoxShadow" Value="{DynamicResource CardShadowWarningHover}"/>
-    </Style>
-    <!-- One stat (CPU / RAM / PID / PORT) of a service card: always laid out so the card keeps its height; CPU, RAM and
-         PID are dimmed while the service is not running. -->
-    <Style Selector="StackPanel.card-stat">
-        <Setter Property="Spacing" Value="1"/>
-        <Setter Property="Transitions">
-            <Transitions>
-                <DoubleTransition Property="Opacity" Duration="0:0:0.18"/>
-            </Transitions>
-        </Setter>
-    </Style>
-    <Style Selector="StackPanel.card-stat.idle">
-        <Setter Property="Opacity" Value="0.45"/>
-    </Style>
-
-    <!-- ===== List rows (the List layout of Services, Frontend and Remote servers) =====
-         One item per line instead of a card. Deliberately NOT .tinted / .hover-lift / .service: no shadow, no lift (nothing
-         to clip at the edge of the list), only a brighter fill and border on hover. The state of an item is carried by
-         the 3 px stripe at the left edge (Border.row-stripe), not by the border. The selectors carry .card.inner so
-         they outrank its "BoxShadow none". -->
-    <Style Selector="Border.card.inner.row">
-        <Setter Property="MinHeight" Value="52"/>
-        <Setter Property="Transitions">
-            <Transitions>
-                <BrushTransition Property="Background" Duration="0:0:0.12"/>
-                <BrushTransition Property="BorderBrush" Duration="0:0:0.12"/>
-            </Transitions>
-        </Setter>
-    </Style>
-    <Style Selector="Border.card.inner.row:pointerover">
-        <Setter Property="Background" Value="{DynamicResource CardHoverBrush}"/>
-        <Setter Property="BorderBrush" Value="{DynamicResource StrokeStrongBrush}"/>
-    </Style>
-
-    <!-- State stripe. Resting color is a real brush (StrokeSubtle), never Transparent: BrushTransition would pass through a
-         light gray on its way to the state color (see ControlFillClearBrush). Later rules win, so the order is the
-         priority: in-collection < starting / building < running / success < failed. -->
+    <!-- State stripe along the left edge of a card or row (services: starting / running / reload failed; frontends:
+         building / built / failed). Resting color is a real brush (StrokeSubtle), never Transparent: BrushTransition would
+         pass through a light gray on its way to the state color (see ControlFillClearBrush). Later rules win, so the order
+         is the priority: starting / building < running / success < failed. -->
     <Style Selector="Border.row-stripe">
         <Setter Property="Width" Value="3"/>
         <Setter Property="CornerRadius" Value="2"/>
@@ -210,9 +110,6 @@
                 <BrushTransition Property="Background" Duration="0:0:0.18"/>
             </Transitions>
         </Setter>
-    </Style>
-    <Style Selector="Border.row-stripe.collection">
-        <Setter Property="Background" Value="{DynamicResource AccentStrokeBrush}"/>
     </Style>
     <Style Selector="Border.row-stripe.starting">
         <Setter Property="Background" Value="{DynamicResource WarningBrush}"/>
@@ -228,6 +125,133 @@
     </Style>
     <Style Selector="Border.row-stripe.failed">
         <Setter Property="Background" Value="{DynamicResource DangerBrush}"/>
+    </Style>
+
+    <!-- A value that does not apply now (CPU / RAM of a stopped service, a PID of "–"), dimmed. -->
+    <Style Selector="TextBlock.idle">
+        <Setter Property="Opacity" Value="0.45"/>
+    </Style>
+
+    <!-- A small neutral label (a service's start group, a remote profile's OS). Color stays for state. -->
+    <Style Selector="Border.tag">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="CornerRadius" Value="4"/>
+        <Setter Property="Padding" Value="6,1"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+        <Setter Property="HorizontalAlignment" Value="Left"/>
+    </Style>
+    <Style Selector="Border.tag TextBlock">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="Medium"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+    </Style>
+    <Style Selector="Border.tag.accent">
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+    </Style>
+    <Style Selector="Border.tag.accent TextBlock">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+    </Style>
+
+    <!-- The tile that carries an item's icon (inspector header, frontend and remote cards, Settings card headers). -->
+    <Style Selector="Border.icon-tile">
+        <Setter Property="Width" Value="30"/>
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="CornerRadius" Value="8"/>
+        <Setter Property="Background" Value="{DynamicResource AccentSubtleBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.icon-tile ic|FluentIcon">
+        <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
+        <Setter Property="HorizontalAlignment" Value="Center"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.icon-tile.neutral">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+    </Style>
+    <Style Selector="Border.icon-tile.neutral ic|FluentIcon">
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+    </Style>
+
+    <!-- ===================== Inspector (Services page) ===================== -->
+    <Style Selector="Border.inspector">
+        <Setter Property="Background" Value="{DynamicResource CardBackgroundBrush}"/>
+        <Setter Property="BorderBrush" Value="{DynamicResource StrokeSubtleBrush}"/>
+        <Setter Property="BorderThickness" Value="1"/>
+        <Setter Property="CornerRadius" Value="10"/>
+    </Style>
+    <!-- A row of the Tests inspector's test-case tree (a namespace, a class or a test): flat, full width, a fill on hover, the
+         selection fill when selected (Run selected runs it). The row sets its own Padding (the indent of its depth). Declared in
+         that order so .selected wins over :pointerover. -->
+    <Style Selector="Border.tree-row">
+        <Setter Property="Background" Value="{DynamicResource ControlFillClearBrush}"/>
+        <Setter Property="CornerRadius" Value="5"/>
+        <Setter Property="MinHeight" Value="26"/>
+        <Setter Property="Cursor" Value="Hand"/>
+    </Style>
+    <Style Selector="Border.tree-row:pointerover">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+    </Style>
+    <Style Selector="Border.tree-row.selected">
+        <Setter Property="Background" Value="{DynamicResource SelectionFillBrush}"/>
+    </Style>
+    <Style Selector="Border.tree-row TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+    </Style>
+
+    <!-- One fact of the inspector (PORT, PID, CPU, RAM): label above value on a control-colored tile. -->
+    <Style Selector="Border.fact">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="Padding" Value="10,7"/>
+    </Style>
+    <!-- The output panel: a console surface, dark in both themes. -->
+    <Style Selector="Border.console">
+        <Setter Property="Background" Value="{DynamicResource ConsoleBackgroundBrush}"/>
+        <Setter Property="CornerRadius" Value="7"/>
+        <Setter Property="ClipToBounds" Value="True"/>
+    </Style>
+    <Style Selector="SelectableTextBlock.console-text">
+        <Setter Property="FontFamily" Value="Cascadia Mono, Cascadia Code, Consolas, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="LineHeight" Value="17"/>
+        <Setter Property="Foreground" Value="{DynamicResource ConsoleForegroundBrush}"/>
+        <Setter Property="SelectionBrush" Value="{DynamicResource AccentBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style Selector="TextBlock.console-muted">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource ConsoleMutedBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+
+    <!-- ===================== Status bar ===================== -->
+    <Style Selector="Border.statusbar">
+        <Setter Property="Height" Value="30"/>
+        <Setter Property="Padding" Value="14,0,16,0"/>
+    </Style>
+    <Style Selector="Border.statusbar TextBlock">
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.statusbar TextBlock.label">
+        <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
+    </Style>
+    <Style Selector="Border.statusbar TextBlock.value">
+        <Setter Property="FontFamily" Value="Cascadia Code, Consolas, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"/>
+        <Setter Property="FontSize" Value="11.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+    <Style Selector="Border.statusbar ProgressBar">
+        <Setter Property="Width" Value="36"/>
+        <Setter Property="MinWidth" Value="0"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
+    </Style>
+    <Style Selector="Border.vdivider">
+        <Setter Property="Width" Value="1"/>
+        <Setter Property="Height" Value="14"/>
+        <Setter Property="Background" Value="{DynamicResource StrokeStrongBrush}"/>
+        <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
     <!-- A boxed note inside a card or a popup; "warning" for something the user should know before acting. -->

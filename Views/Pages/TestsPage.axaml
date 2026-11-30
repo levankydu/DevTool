@@ -1,0 +1,563 @@
+<UserControl xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:PathwayDevTool.Views"
+             xmlns:vm="using:PathwayDevTool.ViewModels"
+             xmlns:models="using:PathwayDevTool.Models"
+             x:Class="PathwayDevTool.Views.Pages.TestsPage"
+             x:CompileBindings="False"
+             x:Name="Root">
+
+    <UserControl.Resources>
+        <!-- One test project as a card (Cards layout): name, its number of test cases (a badge, "–" until Find tests or a run
+             lists them) and the quick Run / Cancel / Stop; the service it tests; the result of its last run, or the progress of
+             the run in progress. A click opens the inspector with the list of test cases.
+             No progress bar: a Run all of the real solution lasts many minutes, and an indeterminate bar is redrawn on every
+             frame for all of that time; the amber stripe and dot and the live counts show the run instead. No Width: the slot
+             width comes from ResponsiveWrapPanel. -->
+        <DataTemplate x:Key="TestCardTemplate">
+            <Border Classes="card inner item selectable"
+                    Classes.selected="{Binding IsSelected}"
+                    Margin="0,0,12,12" Padding="10,11,8,11" ClipToBounds="True"
+                    PointerPressed="TestCard_PointerPressed"
+                    PointerReleased="TestCard_PointerReleased">
+                <Grid ColumnDefinitions="3,10,*,Auto,Auto" RowDefinitions="Auto,Auto,Auto" ClipToBounds="True">
+
+                    <!-- State stripe: amber while busy, green when the last run passed, red when it failed -->
+                    <Border Grid.RowSpan="3" Classes="row-stripe" Margin="0,1,0,1"
+                            Classes.building="{Binding IsActive}"
+                            Classes.success="{Binding HasPassed}"
+                            Classes.failed="{Binding HasFailures}"/>
+
+                    <TextBlock Grid.Column="2" Text="{Binding Name}" FontSize="13" FontWeight="SemiBold"
+                               VerticalAlignment="Center" TextTrimming="CharacterEllipsis">
+                        <ToolTip.Tip>
+                            <TextBlock Text="{Binding RelativeFolderPath}" FontWeight="SemiBold"/>
+                        </ToolTip.Tip>
+                    </TextBlock>
+
+                    <!-- The number of test cases, like Test Explorer's "Chat.UnitTests (689)" -->
+                    <Border Grid.Column="3" Classes="badge" Margin="6,0,0,0" ToolTip.Tip="{Binding TotalTooltip}">
+                        <TextBlock Text="{Binding TotalText}"/>
+                    </Border>
+
+                    <!-- Quick Run (green) / Cancel (amber, queued) / Stop (red, active) -->
+                    <Button Grid.Column="4" Classes="icon-btn"
+                            Classes.tone-success="{Binding IsRunAction}"
+                            Classes.tone-warning="{Binding IsCancelAction}"
+                            Classes.tone-danger="{Binding IsStopAction}"
+                            Width="26" Height="26" MinWidth="26" MinHeight="26" Margin="6,0,0,0"
+                            Command="{Binding DataContext.ToggleTestsCommand, ElementName=Root}"
+                            CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding RunButtonText}"
+                            ToolTip.Tip="{Binding RunButtonTooltip}">
+                        <Panel Width="12" Height="12">
+                            <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" IsVisible="{Binding IsRunAction}"/>
+                            <ic:FluentIcon Icon="Dismiss" Classes="xs" IsVisible="{Binding IsCancelAction}"/>
+                            <ic:FluentIcon Icon="Stop" IconVariant="Filled" Classes="xs" IsVisible="{Binding IsStopAction}"/>
+                        </Panel>
+                    </Button>
+
+                    <TextBlock Grid.Row="1" Grid.Column="2" Grid.ColumnSpan="3" Text="{Binding ServiceName}"
+                               Classes="caption" Margin="0,2,6,0" TextTrimming="CharacterEllipsis"
+                               ToolTip.Tip="The service these tests reference"/>
+
+                    <Grid Grid.Row="2" Grid.Column="2" Grid.ColumnSpan="3" ColumnDefinitions="Auto,*" Margin="0,7,6,0">
+                        <Ellipse Classes="dot"
+                                 Classes.ok="{Binding HasPassed}"
+                                 Classes.building="{Binding IsBusy}"
+                                 Classes.failed="{Binding HasFailures}"
+                                 Width="7" Height="7" Margin="0,0,7,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding SummaryText}" Classes="caption" FontSize="12"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding SummaryText}"/>
+                    </Grid>
+                </Grid>
+            </Border>
+        </DataTemplate>
+
+        <!-- The same test project as one list row. Fixed column widths, repeated by the header in the page layout below:
+             stripe 3 | gap 12 | name * | service 160 | tests 64 | framework 100 | last run 240 | action 34. -->
+        <DataTemplate x:Key="TestRowTemplate">
+            <Border Classes="card inner item selectable row"
+                    Classes.selected="{Binding IsSelected}"
+                    Margin="0,0,12,4" Padding="8,0,8,0" ClipToBounds="True"
+                    PointerPressed="TestCard_PointerPressed"
+                    PointerReleased="TestCard_PointerReleased">
+                <Grid ColumnDefinitions="3,12,*,160,64,100,240,34" VerticalAlignment="Center" ClipToBounds="True">
+
+                    <Border Classes="row-stripe" Height="20"
+                            Classes.building="{Binding IsActive}"
+                            Classes.success="{Binding HasPassed}"
+                            Classes.failed="{Binding HasFailures}"/>
+
+                    <TextBlock Grid.Column="2" Height="30" Padding="0,7,0,0" Margin="0,0,8,0"
+                               Text="{Binding Name}" FontSize="13" FontWeight="SemiBold" TextTrimming="CharacterEllipsis">
+                        <ToolTip.Tip>
+                            <TextBlock Text="{Binding RelativeFolderPath}" FontWeight="SemiBold"/>
+                        </ToolTip.Tip>
+                    </TextBlock>
+
+                    <TextBlock Grid.Column="3" Text="{Binding ServiceName}" Classes="caption" FontSize="12"
+                               Margin="0,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+
+                    <Border Grid.Column="4" Classes="badge" HorizontalAlignment="Left" ToolTip.Tip="{Binding TotalTooltip}">
+                        <TextBlock Text="{Binding TotalText}"/>
+                    </Border>
+
+                    <TextBlock Grid.Column="5" Text="{Binding TargetFrameworkText}" Classes="caption mono" FontSize="11"
+                               Margin="0,0,8,0" VerticalAlignment="Center" TextTrimming="CharacterEllipsis"/>
+
+                    <Grid Grid.Column="6" ColumnDefinitions="Auto,*" Margin="0,0,8,0" VerticalAlignment="Center">
+                        <Ellipse Classes="dot"
+                                 Classes.ok="{Binding HasPassed}"
+                                 Classes.building="{Binding IsBusy}"
+                                 Classes.failed="{Binding HasFailures}"
+                                 Width="7" Height="7" Margin="0,0,7,0"/>
+                        <TextBlock Grid.Column="1" Text="{Binding SummaryText}" Classes="caption" FontSize="12"
+                                   VerticalAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   ToolTip.Tip="{Binding SummaryText}"/>
+                    </Grid>
+
+                    <Button Grid.Column="7" Classes="icon-btn" HorizontalAlignment="Right"
+                            Classes.tone-success="{Binding IsRunAction}"
+                            Classes.tone-warning="{Binding IsCancelAction}"
+                            Classes.tone-danger="{Binding IsStopAction}"
+                            Command="{Binding DataContext.ToggleTestsCommand, ElementName=Root}"
+                            CommandParameter="{Binding}"
+                            AutomationProperties.Name="{Binding RunButtonText}"
+                            ToolTip.Tip="{Binding RunButtonTooltip}">
+                        <Panel Width="12" Height="12">
+                            <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" IsVisible="{Binding IsRunAction}"/>
+                            <ic:FluentIcon Icon="Dismiss" Classes="xs" IsVisible="{Binding IsCancelAction}"/>
+                            <ic:FluentIcon Icon="Stop" IconVariant="Filled" Classes="xs" IsVisible="{Binding IsStopAction}"/>
+                        </Panel>
+                    </Button>
+                </Grid>
+            </Border>
+        </DataTemplate>
+    </UserControl.Resources>
+
+    <!-- Card or List, from Settings → Appearance → Item layout. The ItemsControl below sets neither ItemTemplate nor
+         ItemsPanel itself: a local value would beat these styles and the layout switch would silently do nothing. The
+         templates are declared above (Resources first), because StaticResource is resolved when the styles are read. -->
+    <UserControl.Styles>
+        <Style Selector="ItemsControl.items">
+            <Setter Property="ItemTemplate" Value="{StaticResource TestCardTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <views:ResponsiveWrapPanel Orientation="Horizontal" MinItemWidth="228"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <Style Selector="ItemsControl.items.list">
+            <Setter Property="ItemTemplate" Value="{StaticResource TestRowTemplate}"/>
+            <Setter Property="ItemsPanel">
+                <ItemsPanelTemplate>
+                    <StackPanel Orientation="Vertical"/>
+                </ItemsPanelTemplate>
+            </Setter>
+        </Style>
+        <!-- The filter of the test-case list: compact segments with their counts. -->
+        <Style Selector="Border.seg-group Button.seg.case-filter">
+            <Setter Property="Padding" Value="8,3"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="FontSize" Value="11"/>
+        </Style>
+    </UserControl.Styles>
+
+    <!-- The test projects of the loaded solution (the Tests nav item): the list, and on the right the inspector with the
+         selected project's test cases. Shown by MainView while IsTestsPage is true. -->
+    <Grid x:Name="PageGrid">
+        <!-- The list takes the whole width while nothing is selected; a click opens the inspector (UpdateInspectorColumn in
+             the code-behind, like the Services page). -->
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*"/>
+            <ColumnDefinition Width="0"/>
+            <ColumnDefinition Width="0"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ===================== List ===================== -->
+        <Grid Grid.Column="0" RowDefinitions="Auto,*" ClipToBounds="True">
+
+            <!-- Column header of the List layout: the row's columns, inset by the row's border (1) and padding (8). -->
+            <Grid Grid.Row="0" Classes="list-header" ColumnDefinitions="3,12,*,160,64,100,240,34" Margin="9,0,21,6">
+                <Grid.IsVisible>
+                    <MultiBinding Converter="{x:Static BoolConverters.And}">
+                        <Binding Path="IsListView"/>
+                        <Binding Path="HasTestProjects"/>
+                    </MultiBinding>
+                </Grid.IsVisible>
+                <TextBlock Grid.Column="2" Text="TEST PROJECT"/>
+                <TextBlock Grid.Column="3" Text="SERVICE"/>
+                <TextBlock Grid.Column="4" Text="TESTS"/>
+                <TextBlock Grid.Column="5" Text="FRAMEWORK"/>
+                <TextBlock Grid.Column="6" Text="LAST RUN"/>
+            </Grid>
+
+            <Grid Grid.Row="1" ClipToBounds="True" IsVisible="{Binding HasTestProjects}">
+                <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                    <ItemsControl Classes="items" Classes.list="{Binding IsListView}"
+                                  ItemsSource="{Binding TestProjects}" Margin="0,0,0,8"/>
+                </ScrollViewer>
+            </Grid>
+
+            <StackPanel Grid.Row="1"
+                        IsVisible="{Binding HasTestProjects, Converter={StaticResource InverseBoolConverter}}"
+                        HorizontalAlignment="Center" VerticalAlignment="Center"
+                        Spacing="8" MaxWidth="380">
+                <Border Width="52" Height="52" CornerRadius="14"
+                        Background="{DynamicResource ControlFillBrush}"
+                        HorizontalAlignment="Center">
+                    <ic:FluentIcon Icon="Beaker" Classes="lg muted" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                </Border>
+                <TextBlock Text="No test projects" FontSize="15" FontWeight="SemiBold"
+                           HorizontalAlignment="Center"/>
+                <TextBlock Text="{Binding TestsEmptyText}" Classes="caption" FontSize="12"
+                           TextAlignment="Center" TextWrapping="Wrap"/>
+                <Button Classes="secondary action"
+                        Command="{Binding LoadCommand}"
+                        IsVisible="{Binding IsLoaded, Converter={StaticResource InverseBoolConverter}}"
+                        HorizontalAlignment="Center" Margin="0,4,0,0">
+                    <StackPanel Orientation="Horizontal" Spacing="6">
+                        <ic:FluentIcon Icon="FolderOpen" Classes="xs"/>
+                        <TextBlock Text="Load solution" VerticalAlignment="Center"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+        </Grid>
+
+        <!-- ===================== Inspector: the selected test project and its test cases ===================== -->
+        <!-- Only shown while a test project is selected; the ✕ and Esc close it. Its DataContext is the test project; commands
+             and the test-case list go through Root to MainViewModel. -->
+        <Border Grid.Column="2" Classes="inspector" ClipToBounds="True"
+                IsVisible="{Binding HasSelectedTestProject}">
+            <Grid RowDefinitions="Auto,Auto,Auto,Auto,*" Margin="16,16,16,12"
+                  DataContext="{Binding SelectedTestProject}">
+
+                <!-- Header: name, relative folder, close -->
+                <Grid ColumnDefinitions="Auto,*,Auto">
+                    <Border Classes="icon-tile">
+                        <ic:FluentIcon Icon="Beaker" Classes="sm"/>
+                    </Border>
+                    <StackPanel Grid.Column="1" Margin="10,0,8,0" VerticalAlignment="Center" Spacing="1">
+                        <TextBlock Text="{Binding Name}" FontSize="15" FontWeight="SemiBold"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Name}"/>
+                        <TextBlock Text="{Binding RelativeFolderPath}" Classes="caption mono" FontSize="11"
+                                   TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding RelativeProjectPath}"/>
+                    </StackPanel>
+                    <Button Grid.Column="2" Classes="icon-btn" VerticalAlignment="Top"
+                            Command="{Binding DataContext.ClearSelectedTestProjectCommand, ElementName=Root}"
+                            AutomationProperties.Name="Close" ToolTip.Tip="Close (Esc)">
+                        <ic:FluentIcon Icon="Dismiss" Classes="sm"/>
+                    </Button>
+                </Grid>
+
+                <!-- State, service, framework; the latest output line while a job is active (no progress bar: see the card) -->
+                <StackPanel Grid.Row="1" Margin="0,14,0,0" Spacing="6">
+                    <WrapPanel ItemSpacing="8" LineSpacing="6">
+                        <Ellipse Classes="dot lg"
+                                 Classes.ok="{Binding HasPassed}"
+                                 Classes.building="{Binding IsBusy}"
+                                 Classes.failed="{Binding HasFailures}"/>
+                        <TextBlock Text="{Binding StatusText}" FontSize="13" FontWeight="SemiBold" VerticalAlignment="Center"
+                                   Margin="0,0,4,0"/>
+                        <Border Classes="tag" ToolTip.Tip="The service these tests reference">
+                            <TextBlock Text="{Binding ServiceName}"/>
+                        </Border>
+                        <Border Classes="tag" ToolTip.Tip="Target framework (from the project file)">
+                            <TextBlock Text="{Binding TargetFrameworkText}"/>
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Activity}" Classes="caption mono" FontSize="11"
+                               TextTrimming="CharacterEllipsis" ToolTip.Tip="{Binding Activity}"
+                               IsVisible="{Binding IsActive}"/>
+                </StackPanel>
+
+                <!-- Actions: the main Run / Cancel / Stop, then Find tests, the log terminal and the service under test -->
+                <Grid Grid.Row="2" ColumnDefinitions="*,Auto" Margin="0,10,0,0">
+                    <Button HorizontalAlignment="Stretch" MinHeight="32"
+                            Classes.success-subtle="{Binding IsRunAction}"
+                            Classes.warning-subtle="{Binding IsCancelAction}"
+                            Classes.danger-subtle="{Binding IsStopAction}"
+                            Command="{Binding DataContext.ToggleTestsCommand, ElementName=Root}"
+                            CommandParameter="{Binding}"
+                            ToolTip.Tip="{Binding RunButtonTooltip}">
+                        <StackPanel Orientation="Horizontal" Spacing="7" HorizontalAlignment="Center">
+                            <Panel Width="12" Height="12" VerticalAlignment="Center">
+                                <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" IsVisible="{Binding IsRunAction}"/>
+                                <ic:FluentIcon Icon="Dismiss" Classes="xs" IsVisible="{Binding IsCancelAction}"/>
+                                <ic:FluentIcon Icon="Stop" IconVariant="Filled" Classes="xs" IsVisible="{Binding IsStopAction}"/>
+                            </Panel>
+                            <TextBlock Text="{Binding RunButtonText}"
+                                       Foreground="{Binding $parent[Button].Foreground}"
+                                       VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Button>
+
+                    <StackPanel Grid.Column="1" Orientation="Horizontal" Spacing="4" Margin="8,0,0,0">
+                        <Button Classes="icon-btn" Width="32" Height="32"
+                                IsEnabled="{Binding IsRunAction}"
+                                Command="{Binding DataContext.DiscoverTestsCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                AutomationProperties.Name="Find tests"
+                                ToolTip.Tip="Find tests: build the project and list its test cases without running them">
+                            <ic:FluentIcon Icon="TextBulletListTree" Classes="sm"/>
+                        </Button>
+                        <Button Classes="icon-btn danger-hover" Width="32" Height="32"
+                                IsEnabled="{Binding IsRunAction}"
+                                Command="{Binding DataContext.ClearTestResultsCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                AutomationProperties.Name="Clear the results"
+                                ToolTip.Tip="Clear the results: every test case goes back to not run (the list and the log stay)">
+                            <ic:FluentIcon Icon="Broom" Classes="sm"/>
+                        </Button>
+                        <Button Classes="icon-btn" Width="32" Height="32"
+                                Command="{Binding DataContext.OpenTestLogCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                AutomationProperties.Name="Open the log in a terminal"
+                                ToolTip.Tip="Open the log of the test runs in a terminal (the whole dotnet test output)">
+                            <ic:FluentIcon Icon="WindowConsole" Classes="sm"/>
+                        </Button>
+                        <Button Classes="icon-btn" Width="32" Height="32"
+                                IsEnabled="{Binding HasService}"
+                                Command="{Binding DataContext.ShowServiceOfTestsCommand, ElementName=Root}"
+                                CommandParameter="{Binding}"
+                                AutomationProperties.Name="Show the service"
+                                ToolTip.Tip="Show the service under test on the Services page">
+                            <ic:FluentIcon Icon="Cube" Classes="sm"/>
+                        </Button>
+                    </StackPanel>
+                </Grid>
+
+                <!-- Counts of the test cases (live while running), then how many there are and when they last ran -->
+                <StackPanel Grid.Row="3" Margin="0,12,0,0" Spacing="6">
+                    <Grid ColumnDefinitions="*,6,*,6,*,6,*">
+                        <Border Classes="fact" ToolTip.Tip="Tests that passed">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="PASSED" Classes="section"/>
+                                <TextBlock Text="{Binding PassedText}" Classes="mono" FontSize="13" MinHeight="20" Padding="0,2,0,0"
+                                           Classes.idle="{Binding !HasCounts}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="2" Classes="fact" ToolTip.Tip="Tests that failed (also errors, timeouts and aborted tests)">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="FAILED" Classes="section"/>
+                                <TextBlock Text="{Binding FailedText}" Classes="mono" FontSize="13" MinHeight="20" Padding="0,2,0,0"
+                                           Classes.idle="{Binding !HasCounts}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="4" Classes="fact" ToolTip.Tip="Tests that did not run because they are skipped (Skip, inconclusive)">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="SKIPPED" Classes="section"/>
+                                <TextBlock Text="{Binding SkippedText}" Classes="mono" FontSize="13" MinHeight="20" Padding="0,2,0,0"
+                                           Classes.idle="{Binding !HasCounts}"/>
+                            </StackPanel>
+                        </Border>
+                        <Border Grid.Column="6" Classes="fact" ToolTip.Tip="Tests listed but not run yet (never run, new since the last run, or not reached by a stopped run)">
+                            <StackPanel Spacing="1">
+                                <TextBlock Text="NOT RUN" Classes="section"/>
+                                <TextBlock Text="{Binding NotRunText}" Classes="mono" FontSize="13" MinHeight="20" Padding="0,2,0,0"
+                                           Classes.idle="{Binding !HasCounts}"/>
+                            </StackPanel>
+                        </Border>
+                    </Grid>
+                    <TextBlock Text="{Binding LastRunText}" Classes="caption" TextTrimming="CharacterEllipsis"/>
+                </StackPanel>
+
+                <!-- Errors (a failed build or Find tests), then the test cases: a filter and the tree, namespace → class → test -->
+                <Grid Grid.Row="4" RowDefinitions="Auto,Auto,*" Margin="0,12,0,0">
+
+                    <Border Classes="console" MaxHeight="150" Margin="0,0,0,10" IsVisible="{Binding HasErrorText}">
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled">
+                            <SelectableTextBlock Classes="console-text" Margin="10,8,10,8" Text="{Binding ErrorText}"/>
+                        </ScrollViewer>
+                    </Border>
+
+                    <StackPanel Grid.Row="1" Spacing="6" Margin="0,0,0,6">
+                        <Grid ColumnDefinitions="Auto,*,Auto" MinHeight="22">
+                            <TextBlock Text="TEST CASES" Classes="section" VerticalAlignment="Center"/>
+                            <TextBlock Grid.Column="1" Classes="caption" Margin="10,0,8,0" VerticalAlignment="Center"
+                                       TextTrimming="CharacterEllipsis"
+                                       Text="Click to select · Ctrl or Shift for more · ▶ runs a row"
+                                       IsVisible="{Binding DataContext.HasTestSelection, ElementName=Root, Converter={StaticResource InverseBoolConverter}}"/>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Spacing="2">
+                                <Button Classes="link" IsVisible="{Binding DataContext.HasTestSelection, ElementName=Root}"
+                                        IsEnabled="{Binding IsRunAction}"
+                                        Command="{Binding DataContext.RunSelectedTestsCommand, ElementName=Root}"
+                                        ToolTip.Tip="Run the selected tests (dotnet test --filter); the other tests keep their result">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding DataContext.RunSelectedText, ElementName=Root}"
+                                                   Foreground="{Binding $parent[Button].Foreground}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                                <Button Classes="link" IsVisible="{Binding DataContext.HasTestSelection, ElementName=Root}"
+                                        Command="{Binding DataContext.ClearTestSelectionCommand, ElementName=Root}"
+                                        ToolTip.Tip="Clear the selection (the results stay)">
+                                    <TextBlock Text="Deselect" Foreground="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                                <Button Classes="link" IsVisible="{Binding HasFailedCases}"
+                                        IsEnabled="{Binding IsRunAction}"
+                                        Command="{Binding DataContext.RunFailedTestsCommand, ElementName=Root}"
+                                        ToolTip.Tip="Run the failed tests again">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <ic:FluentIcon Icon="ArrowClockwise" Classes="xs" VerticalAlignment="Center"/>
+                                        <TextBlock Text="{Binding Failed, StringFormat='Run failed ({0})'}"
+                                                   Foreground="{Binding $parent[Button].Foreground}" VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </StackPanel>
+                        </Grid>
+                        <Border Classes="seg-group" IsVisible="{Binding CasesKnown}">
+                            <StackPanel Orientation="Horizontal" Spacing="2">
+                                <Button Classes="seg case-filter" Classes.active="{Binding DataContext.IsTestFilterAll, ElementName=Root}"
+                                        Command="{Binding DataContext.SetTestCaseFilterCommand, ElementName=Root}" CommandParameter="All">
+                                    <TextBlock Text="{Binding Total, StringFormat='All {0}'}" Foreground="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                                <Button Classes="seg case-filter" Classes.active="{Binding DataContext.IsTestFilterFailed, ElementName=Root}"
+                                        Command="{Binding DataContext.SetTestCaseFilterCommand, ElementName=Root}" CommandParameter="Failed">
+                                    <TextBlock Text="{Binding Failed, StringFormat='Failed {0}'}" Foreground="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                                <Button Classes="seg case-filter" Classes.active="{Binding DataContext.IsTestFilterNotRun, ElementName=Root}"
+                                        Command="{Binding DataContext.SetTestCaseFilterCommand, ElementName=Root}" CommandParameter="NotRun">
+                                    <TextBlock Text="{Binding NotRunCount, StringFormat='Not run {0}'}" Foreground="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                                <Button Classes="seg case-filter" Classes.active="{Binding DataContext.IsTestFilterPassed, ElementName=Root}"
+                                        Command="{Binding DataContext.SetTestCaseFilterCommand, ElementName=Root}" CommandParameter="Passed">
+                                    <TextBlock Text="{Binding Passed, StringFormat='Passed {0}'}" Foreground="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                                <Button Classes="seg case-filter" Classes.active="{Binding DataContext.IsTestFilterSkipped, ElementName=Root}"
+                                        Command="{Binding DataContext.SetTestCaseFilterCommand, ElementName=Root}" CommandParameter="Skipped">
+                                    <TextBlock Text="{Binding Skipped, StringFormat='Skipped {0}'}" Foreground="{Binding $parent[Button].Foreground}"/>
+                                </Button>
+                            </StackPanel>
+                        </Border>
+                    </StackPanel>
+
+                    <Panel Grid.Row="2">
+                        <!-- One virtualized list of rows (TestCaseTree flattens the tree). A click selects a row (Ctrl adds, Shift
+                             selects a range; TestRow_PointerPressed); the chevron or a double click opens a namespace or class; a
+                             click on a failed or skipped test also opens its message; the ▶ of a row runs it. The rows are
+                             TestTreeNode and TestCase objects; the DataTemplates pick by type. -->
+                        <ScrollViewer HorizontalScrollBarVisibility="Disabled"
+                                      IsVisible="{Binding DataContext.HasTestTreeRows, ElementName=Root}">
+                            <ItemsControl ItemsSource="{Binding DataContext.TestTreeRows, ElementName=Root}" Margin="0,0,10,0">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <VirtualizingStackPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.DataTemplates>
+                                    <DataTemplate DataType="{x:Type vm:TestTreeNode}">
+                                        <Border Classes="tree-row" Classes.selected="{Binding IsSelected}" Padding="{Binding Indent}"
+                                                PointerPressed="TestRow_PointerPressed" ToolTip.Tip="{Binding Tooltip}">
+                                            <Grid ColumnDefinitions="18,20,*,Auto,26">
+                                                <Button Classes="tree-chevron" VerticalAlignment="Center"
+                                                        Command="{Binding DataContext.ToggleTestNodeCommand, ElementName=Root}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="Open or close">
+                                                    <Panel Width="12" Height="12">
+                                                        <ic:FluentIcon Icon="ChevronRight" Classes="xs" IsVisible="{Binding !IsOpen}"/>
+                                                        <ic:FluentIcon Icon="ChevronDown" Classes="xs" IsVisible="{Binding IsOpen}"/>
+                                                    </Panel>
+                                                </Button>
+                                                <Panel Grid.Column="1" Width="14" Height="14" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                                    <ic:FluentIcon Icon="DismissCircle" IconVariant="Filled" Classes="xs danger" IsVisible="{Binding ShowFailed}"/>
+                                                    <ic:FluentIcon Icon="Circle" Classes="xs muted" IsVisible="{Binding ShowNotRun}"/>
+                                                    <ic:FluentIcon Icon="CheckmarkCircle" IconVariant="Filled" Classes="xs success" IsVisible="{Binding ShowPassed}"/>
+                                                    <ic:FluentIcon Icon="SubtractCircle" Classes="xs warning" IsVisible="{Binding ShowSkipped}"/>
+                                                </Panel>
+                                                <TextBlock Grid.Column="2" Text="{Binding Title}" VerticalAlignment="Center"
+                                                           TextTrimming="CharacterEllipsis"/>
+                                                <TextBlock Grid.Column="3" Text="{Binding CountText}" Classes="caption" FontSize="11"
+                                                           Margin="6,0,4,0" VerticalAlignment="Center"/>
+                                                <Button Grid.Column="4" Classes="icon-btn tone-success row-run"
+                                                        Width="22" Height="22" MinWidth="22" MinHeight="22"
+                                                        IsEnabled="{Binding DataContext.SelectedTestProject.IsRunAction, ElementName=Root}"
+                                                        Command="{Binding DataContext.RunTestRowCommand, ElementName=Root}"
+                                                        CommandParameter="{Binding}"
+                                                        AutomationProperties.Name="Run these tests"
+                                                        ToolTip.Tip="Run the tests under this row (those the filter shows)">
+                                                    <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs"/>
+                                                </Button>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                    <DataTemplate DataType="{x:Type models:TestCase}">
+                                        <StackPanel>
+                                            <Border Classes="tree-row" Classes.selected="{Binding IsSelected}" Padding="60,3,8,3"
+                                                    PointerPressed="TestRow_PointerPressed" ToolTip.Tip="{Binding Name}">
+                                                <Grid ColumnDefinitions="20,*,Auto,26">
+                                                    <Panel Width="14" Height="14" VerticalAlignment="Center" HorizontalAlignment="Left">
+                                                        <ic:FluentIcon Icon="DismissCircle" IconVariant="Filled" Classes="xs danger" IsVisible="{Binding IsFailed}"/>
+                                                        <ic:FluentIcon Icon="Circle" Classes="xs muted" IsVisible="{Binding IsNotRun}"/>
+                                                        <ic:FluentIcon Icon="CheckmarkCircle" IconVariant="Filled" Classes="xs success" IsVisible="{Binding IsPassed}"/>
+                                                        <ic:FluentIcon Icon="SubtractCircle" Classes="xs warning" IsVisible="{Binding IsSkipped}"/>
+                                                    </Panel>
+                                                    <TextBlock Grid.Column="1" Text="{Binding ShortName}" VerticalAlignment="Center"
+                                                               TextTrimming="CharacterEllipsis"/>
+                                                    <TextBlock Grid.Column="2" Text="{Binding DurationText}" Classes="caption" FontSize="11"
+                                                               Margin="6,0,4,0" VerticalAlignment="Center"/>
+                                                    <Button Grid.Column="3" Classes="icon-btn tone-success row-run"
+                                                            Width="22" Height="22" MinWidth="22" MinHeight="22"
+                                                            IsEnabled="{Binding DataContext.SelectedTestProject.IsRunAction, ElementName=Root}"
+                                                            Command="{Binding DataContext.RunTestRowCommand, ElementName=Root}"
+                                                            CommandParameter="{Binding}"
+                                                            AutomationProperties.Name="Run this test"
+                                                            ToolTip.Tip="Run this test (a theory row runs every row of its theory)">
+                                                        <ic:FluentIcon Icon="Play" IconVariant="Filled" Classes="xs"/>
+                                                    </Button>
+                                                </Grid>
+                                            </Border>
+                                            <!-- The message and stack trace of a failed (or the reason of a skipped) test -->
+                                            <Border Classes="fact" Margin="60,2,8,6" IsVisible="{Binding IsDetailsOpen}" ClipToBounds="True">
+                                                <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto">
+                                                    <SelectableTextBlock Text="{Binding Message}" IsVisible="{Binding HasMessage}"
+                                                                         FontFamily="Cascadia Mono, Cascadia Code, Consolas, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"
+                                                                         FontSize="11" TextWrapping="Wrap"
+                                                                         Foreground="{DynamicResource TextPrimaryBrush}"/>
+                                                    <Button Grid.Column="1" Classes="ghost copy-value" Click="CopyCase_Click"
+                                                            VerticalAlignment="Top" Margin="4,0,0,0"
+                                                            AutomationProperties.Name="Copy the failure"
+                                                            ToolTip.Tip="Copy the test name, message and stack trace">
+                                                        <Panel Width="12" Height="12">
+                                                            <ic:FluentIcon Icon="Copy" Classes="xs copy-glyph"/>
+                                                            <ic:FluentIcon Icon="Checkmark" Classes="xs success check-glyph" IsVisible="False"/>
+                                                        </Panel>
+                                                    </Button>
+                                                    <SelectableTextBlock Grid.Row="1" Grid.ColumnSpan="2" Text="{Binding ShortStackTrace}"
+                                                                         IsVisible="{Binding HasStackTrace}"
+                                                                         FontFamily="Cascadia Mono, Cascadia Code, Consolas, DejaVu Sans Mono, Liberation Mono, Noto Sans Mono, monospace"
+                                                                         FontSize="10.5" TextWrapping="Wrap" Margin="0,6,0,0"
+                                                                         Foreground="{DynamicResource TextTertiaryBrush}"/>
+                                                </Grid>
+                                            </Border>
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ItemsControl.DataTemplates>
+                            </ItemsControl>
+                        </ScrollViewer>
+
+                        <Border Classes="fact" VerticalAlignment="Top"
+                                IsVisible="{Binding DataContext.HasNoTestTreeRows, ElementName=Root}">
+                            <Grid ColumnDefinitions="*,Auto" MinHeight="24">
+                                <TextBlock Text="{Binding CasesEmptyText}" FontSize="12" VerticalAlignment="Center"
+                                           TextWrapping="Wrap" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                                <Button Grid.Column="1" Classes="link" Margin="8,0,0,0" VerticalAlignment="Center"
+                                        IsVisible="{Binding IsRunAction}"
+                                        Command="{Binding DataContext.DiscoverTestsCommand, ElementName=Root}"
+                                        CommandParameter="{Binding}">
+                                    <StackPanel Orientation="Horizontal" Spacing="5">
+                                        <ic:FluentIcon Icon="TextBulletListTree" Classes="xs" VerticalAlignment="Center"/>
+                                        <TextBlock Text="Find tests" Foreground="{Binding $parent[Button].Foreground}"
+                                                   VerticalAlignment="Center"/>
+                                    </StackPanel>
+                                </Button>
+                            </Grid>
+                        </Border>
+                    </Panel>
+                </Grid>
+            </Grid>
+        </Border>
+    </Grid>
+</UserControl>

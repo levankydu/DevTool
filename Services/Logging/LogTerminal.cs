@@ -17,27 +17,41 @@ public static class LogTerminal
     // shows its last RunSearchWindow lines instead of all of them.
     private const int RunSearchWindow = 5000;
 
-    /// <summary>Opens the terminal. Throws <see cref="InvalidOperationException"/> (message includes the log path) when it cannot.</summary>
-    public static void Open(string title, string logPath)
+    /// <summary>
+    /// Opens the terminal. Throws <see cref="InvalidOperationException"/> (message includes the log path) when it cannot. On
+    /// Linux it completes once the terminal has been seen to stay open (<see cref="TerminalTools.StartInTerminalAsync"/>, up to
+    /// 2 s), so a terminal that fails at once is reported instead of the click silently doing nothing.
+    /// </summary>
+    public static async Task OpenAsync(string title, string logPath)
     {
         // Get-Content / tail fail on a file that does not exist yet (a service that never ran).
         LogFiles.EnsureFile(logPath);
 
-        ProcessStartInfo startInfo;
         if (OperatingSystem.IsWindows())
-            startInfo = WindowsStartInfo(title, logPath);
-        else if (OperatingSystem.IsLinux())
-            startInfo = LinuxStartInfo(logPath);
-        else
-            throw new InvalidOperationException($"Opening a terminal is only supported on Windows and Linux.\n\nLog file: {logPath}");
-
-        try
         {
-            Process.Start(startInfo);
+            try
+            {
+                Process.Start(WindowsStartInfo(title, logPath));
+            }
+            catch (Exception ex)
+            {
+                throw new InvalidOperationException($"Could not open a terminal: {ex.Message}\n\nLog file: {logPath}", ex);
+            }
         }
-        catch (Exception ex)
+        else if (OperatingSystem.IsLinux())
         {
-            throw new InvalidOperationException($"Could not open a terminal: {ex.Message}\n\nLog file: {logPath}", ex);
+            try
+            {
+                await TerminalTools.StartInTerminalAsync(LinuxCommand(logPath));
+            }
+            catch (InvalidOperationException ex)
+            {
+                throw new InvalidOperationException($"{ex.Message}\n\nLog file: {logPath}", ex);
+            }
+        }
+        else
+        {
+            throw new InvalidOperationException($"Opening a terminal is only supported on Windows and Linux.\n\nLog file: {logPath}");
         }
     }
 
@@ -96,15 +110,9 @@ public static class LogTerminal
         return builder.Append('\'').ToString();
     }
 
-    private static ProcessStartInfo LinuxStartInfo(string logPath)
+    /// <summary>The command a Linux terminal runs: <c>sh -c</c> with the script below and the log path as <c>$1</c>.</summary>
+    private static List<string> LinuxCommand(string logPath)
     {
-        var (exe, prefix) = TerminalTools.FindTerminalEmulator();
-        if (exe is null)
-        {
-            throw new InvalidOperationException(
-                $"No terminal emulator found (looked for {TerminalTools.SupportedTerminals}).\n\nLog file: {logPath}");
-        }
-
         // Same idea as the PowerShell script: start at the last run header (searched in the final lines), then follow.
         // -F follows the file by name, so it keeps working across a rotation. The arguments go through ArgumentList
         // (no shell parses them), so the script and the path need no quoting.
@@ -114,6 +122,6 @@ public static class LogTerminal
             + "if [ -n \"$last\" ]; then n=$((total - last + 1)); else n=$total; fi; "
             + "exec tail -n \"$n\" -F \"$f\"";
 
-        return TerminalTools.StartInfoFor(exe, prefix, ["sh", "-c", script, "sh", logPath]);
+        return ["sh", "-c", script, "sh", logPath];
     }
 }

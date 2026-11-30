@@ -68,11 +68,8 @@
         <Setter Property="Foreground" Value="{DynamicResource TextTertiaryBrush}"/>
     </Style>
 
-    <!-- Filled variant for "on" states: the selected nav item and an icon button that is toggled on. -->
+    <!-- Filled variant for the "on" state of the selected nav item. -->
     <Style Selector="ListBox.nav ListBoxItem:selected ic|FluentIcon">
-        <Setter Property="IconVariant" Value="Filled"/>
-    </Style>
-    <Style Selector="Button.icon-btn.active ic|FluentIcon">
         <Setter Property="IconVariant" Value="Filled"/>
     </Style>
 </Styles>

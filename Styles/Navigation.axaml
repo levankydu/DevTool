@@ -21,8 +21,15 @@
             </Transitions>
         </Setter>
     </Style>
-    <!-- AccentText, not Accent: accent-colored text on the AccentSubtle fill needs the lighter (dark theme) or deeper
-         (light theme) step to stay readable. The selection bar keeps the full accent. -->
+    <!-- Hover: a neutral fill. Selected: the accent tint. AccentText, not Accent: accent-colored text on the AccentSubtle
+         fill needs the lighter (dark theme) or deeper (light theme) step to stay readable. The selection bar keeps the
+         full accent. The selected rules come after the hover ones, so a hovered selected item keeps its accent text. -->
+    <Style Selector="ListBox.nav ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
+        <Setter Property="Background" Value="{DynamicResource ControlFillBrush}"/>
+    </Style>
+    <Style Selector="ListBox.nav ListBoxItem:pointerover">
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
     <Style Selector="ListBox.nav ListBoxItem:selected">
         <Setter Property="Foreground" Value="{DynamicResource AccentTextBrush}"/>
     </Style>
@@ -35,7 +42,7 @@
 
     <!-- Collapsible sidebar: the Border animates its width; texts/badges hide via IsVisible bindings. -->
     <Style Selector="Border.sidebar">
-        <Setter Property="Width" Value="252"/>
+        <Setter Property="Width" Value="224"/>
         <Setter Property="ClipToBounds" Value="True"/>
         <Setter Property="Transitions">
             <Transitions>
@@ -114,32 +121,4 @@
         <Setter Property="VerticalAlignment" Value="Center"/>
     </Style>
 
-    <!-- Resources panel in the sidebar: the small tinted square that carries each metric's icon. -->
-    <Style Selector="Border.resource-tile">
-        <Setter Property="Width" Value="24"/>
-        <Setter Property="Height" Value="24"/>
-        <Setter Property="CornerRadius" Value="6"/>
-        <Setter Property="VerticalAlignment" Value="Center"/>
-    </Style>
-
-    <!-- Console log list -->
-    <Style Selector="ListBox.log">
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="BorderThickness" Value="0"/>
-    </Style>
-    <Style Selector="ListBox.log ListBoxItem">
-        <Setter Property="Padding" Value="0,1"/>
-        <Setter Property="MinHeight" Value="0"/>
-        <Setter Property="Background" Value="Transparent"/>
-        <Setter Property="Foreground" Value="{DynamicResource ConsoleForegroundBrush}"/>
-    </Style>
-    <Style Selector="ListBox.log ListBoxItem:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ConsoleHoverBrush}"/>
-    </Style>
-    <Style Selector="ListBox.log ListBoxItem:selected /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="Transparent"/>
-    </Style>
-    <Style Selector="ListBox.log ListBoxItem:selected:pointerover /template/ ContentPresenter#PART_ContentPresenter">
-        <Setter Property="Background" Value="{DynamicResource ConsoleHoverBrush}"/>
-    </Style>
 </Styles>

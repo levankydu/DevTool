@@ -15,10 +15,10 @@ internal static class WindowChrome
     private const int DwmwaTextColor = 36;
 
     // COLORREF is 0x00BBGGRR; values mirror AppBackgroundBrush / TextPrimaryBrush in Styles/Colors.axaml.
-    private const int DarkCaption = 0x00120E0D;  // #0D0E12
-    private const int DarkText = 0x00F5EDEC;     // #ECEDF5
-    private const int LightCaption = 0x00FAF6F5; // #F5F6FA
-    private const int LightText = 0x001E1615;    // #15161E
+    private const int DarkCaption = 0x000F0C0B;  // #0B0C0F
+    private const int DarkText = 0x00F2EDEC;     // #ECEDF2
+    private const int LightCaption = 0x00F2EDEB; // #EBEDF2
+    private const int LightText = 0x001C1615;    // #15161C
 
     [DllImport("dwmapi.dll")]
     private static extern int DwmSetWindowAttribute(IntPtr hwnd, int attribute, ref int value, int size);

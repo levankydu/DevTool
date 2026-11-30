@@ -21,14 +21,17 @@ public partial class MainViewModel
     partial void OnSelectedTabIndexChanged(int value)
     {
         OnPropertyChanged(nameof(IsServicesPage));
+        OnPropertyChanged(nameof(IsTestsPage));
         OnPropertyChanged(nameof(IsFrontendPage));
         OnPropertyChanged(nameof(IsRemotePage));
         OnPropertyChanged(nameof(IsSettingsPage));
         OnPropertyChanged(nameof(IsNotSettingsPage));
         OnPropertyChanged(nameof(PageTitle));
-        OnPropertyChanged(nameof(PageSubtitle));
-        OnPropertyChanged(nameof(PageCounterText));
-        OnPropertyChanged(nameof(ShowPageCounter));
+        OnPropertyChanged(nameof(PageSummaryText));
+        // The status bar shows the counter of the page (services, builds or tests).
+        UpdateStatusBar();
+        // The inspector's output is only polled while the Services page is shown.
+        UpdateOutputPolling();
     }
 
     partial void OnIsSidebarCollapsedChanged(bool value) => _ = _settings.SaveSidebarCollapsedAsync(value);
@@ -40,40 +43,35 @@ public partial class MainViewModel
     [RelayCommand]
     private void ToggleSidebar() => IsSidebarCollapsed = !IsSidebarCollapsed;
 
-    // Nav order: 0 Services, 1 Frontend, 2 Remote servers, 3 Settings. Running services have no page of their own:
-    // their state, metrics and Stop button are on their card in Services.
+    // Nav order: 0 Services, 1 Tests, 2 Frontend, 3 Remote servers, 4 Settings. Running services have no page of their own:
+    // their state, metrics and Stop button are on their card in Services. The order of the ListBoxItems in MainView must match.
     public bool IsServicesPage => SelectedTabIndex == 0;
-    public bool IsFrontendPage => SelectedTabIndex == 1;
-    public bool IsRemotePage => SelectedTabIndex == 2;
-    public bool IsSettingsPage => SelectedTabIndex == 3;
+    public bool IsTestsPage => SelectedTabIndex == 1;
+    public bool IsFrontendPage => SelectedTabIndex == 2;
+    public bool IsRemotePage => SelectedTabIndex == 3;
+    public bool IsSettingsPage => SelectedTabIndex == 4;
     public bool IsNotSettingsPage => !IsSettingsPage;
 
     public string PageTitle => SelectedTabIndex switch
     {
         0 => "Services",
-        1 => "Frontend builds",
-        2 => "Remote servers",
+        1 => "Tests",
+        2 => "Frontend builds",
+        3 => "Remote servers",
         _ => "Settings"
     };
 
-    public string PageSubtitle => SelectedTabIndex switch
+    /// <summary>The line under the page title in the top bar: what the page holds.</summary>
+    public string PageSummaryText => SelectedTabIndex switch
     {
         0 => IsLoaded
-            ? "Start, stop and monitor the services of the loaded solution."
-            : "Load a solution to get started.",
-        1 => "Build and watch the frontends of the loaded solution.",
-        2 => "Saved profiles to open shells or desktops.",
-        _ => "Workspace preferences, shortcuts and application information."
+            ? $"{Plural(TotalServicesCount, "service")} · {CollectionServices.Count} in the collection"
+            : "No solution loaded. Load one in Settings or with Ctrl+O.",
+        1 => TestsSummaryText,
+        2 => IsLoaded ? $"{Plural(FrontendProjects.Count, "frontend project")} · build everything or chosen modules" : "No solution loaded.",
+        3 => $"{Plural(RemoteCategoryProfiles.Count, "profile")} · open a shell or a remote desktop",
+        _ => "Workspace, appearance, shortcuts and development options"
     };
 
-    public string PageCounterText => SelectedTabIndex switch
-    {
-        // Counted from the cards the page shows, so the search filter is reflected.
-        0 => $"{_shownRunningCount} running \u00b7 {_shownStoppedCount} stopped",
-        1 => $"{FrontendProjects.Count} projects",
-        2 => RemoteCategoryProfiles.Count == 1 ? "1 profile" : $"{RemoteCategoryProfiles.Count} profiles",
-        _ => string.Empty
-    };
-
-    public bool ShowPageCounter => !IsSettingsPage;
+    private static string Plural(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }

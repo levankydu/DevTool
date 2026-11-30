@@ -53,7 +53,7 @@ public class FrontendDetector
                 if (!Directory.Exists(feProject.Path))
                 {
                     System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ❌ Path not found: {feProject.Path}");
-                    
+
                     // Try to list what's in Web folder to help debug
                     var webFolder = Path.Combine(rootPath, "src", "Web");
                     if (Directory.Exists(webFolder))
@@ -71,7 +71,7 @@ public class FrontendDetector
                 if (!Directory.Exists(newAppPath))
                 {
                     System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ❌ {feProject.App} folder not found in: {feProject.Path}");
-                    
+
                     // List subfolders to help debug
                     var subfolders = Directory.GetDirectories(feProject.Path);
                     System.Diagnostics.Debug.WriteLine($"[FrontendDetector] Available subfolders: {string.Join(", ", subfolders.Select(Path.GetFileName))}");
@@ -92,7 +92,7 @@ public class FrontendDetector
                 // Read package.json to check for build script
                 var packageJson = File.ReadAllText(packageJsonPath);
                 var jsonDoc = JsonDocument.Parse(packageJson);
-                
+
                 // Check if it has build script
                 bool hasBuildScript = false;
                 string? buildScript = null;
@@ -101,7 +101,7 @@ public class FrontendDetector
                     hasBuildScript = scriptsElement.TryGetProperty("build", out var buildElement);
                     if (hasBuildScript && buildElement.ValueKind == JsonValueKind.String)
                         buildScript = buildElement.GetString();
-                    
+
                     if (!hasBuildScript)
                     {
                         System.Diagnostics.Debug.WriteLine($"[FrontendDetector] ❌ No 'build' script found in package.json");

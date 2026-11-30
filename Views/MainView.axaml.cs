@@ -72,5 +72,6 @@ public partial class MainView : UserControl
             SearchBox.Text = string.Empty;
             e.Handled = true;
         }
+        // Any other Esc reaches MainWindow, which closes the Services inspector.
     }
 }

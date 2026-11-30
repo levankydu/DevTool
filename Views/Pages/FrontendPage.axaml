@@ -6,9 +6,9 @@
              x:Name="Root">
 
     <UserControl.Resources>
-        <!-- One frontend as a card. -->
+        <!-- One frontend as a card. No Width: the slot width comes from ResponsiveWrapPanel (at least 320 px + the 12 px gap). -->
         <DataTemplate x:Key="FrontendCardTemplate">
-            <Border Classes="card inner tinted hover-lift" Width="320" Margin="14,8,14,20" Padding="14"
+            <Border Classes="card inner item" Margin="0,0,12,12" Padding="14"
                     PointerPressed="FrontendCard_PointerPressed"
                     PointerMoved="FrontendCard_PointerMoved"
                     PointerReleased="FrontendCard_PointerReleased"
@@ -167,7 +167,7 @@
              reserved, so the row does not change height when a build starts. Build and Stop share one slot. The row takes
              the card's four pointer handlers (drag to reorder). -->
         <DataTemplate x:Key="FrontendRowTemplate">
-            <Border Classes="card inner row" Margin="14,0,14,6" ClipToBounds="True"
+            <Border Classes="card inner item row" Margin="0,0,12,4" ClipToBounds="True"
                     PointerPressed="FrontendCard_PointerPressed"
                     PointerMoved="FrontendCard_PointerMoved"
                     PointerReleased="FrontendCard_PointerReleased"
@@ -323,7 +323,7 @@
             <Setter Property="ItemTemplate" Value="{StaticResource FrontendCardTemplate}"/>
             <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
-                    <WrapPanel Orientation="Horizontal"/>
+                    <views:ResponsiveWrapPanel Orientation="Horizontal" MinItemWidth="332"/>
                 </ItemsPanelTemplate>
             </Setter>
         </Style>
@@ -342,7 +342,7 @@
     <Grid RowDefinitions="Auto,*">
 
         <!-- Column header of the List layout: the same columns and insets as FrontendRowTemplate (14 + 1 px border). -->
-        <Grid Classes="list-header" ColumnDefinitions="14,*,120,100,84,104,124,210" Margin="15,0,15,6">
+        <Grid Classes="list-header" ColumnDefinitions="14,*,120,100,84,104,124,210" Margin="1,0,13,6">
             <Grid.IsVisible>
                 <MultiBinding Converter="{x:Static BoolConverters.And}">
                     <Binding Path="IsListView"/>

@@ -30,7 +30,10 @@ public static class RemoteLauncher
         return "";
     }
 
-    public static void Launch(RemoteProfile profile)
+    /// <summary>Starts the session. Throws <see cref="InvalidOperationException"/> when it cannot. An SSH session from a
+    /// Linux host completes once its terminal has been seen to stay open (up to 2 s, see
+    /// <see cref="TerminalTools.StartInTerminalAsync"/>); everything else completes as soon as the client is started.</summary>
+    public static async Task LaunchAsync(RemoteProfile profile)
     {
         var error = Validate(profile);
         if (!string.IsNullOrEmpty(error)) throw new InvalidOperationException(error);
@@ -53,7 +56,7 @@ public static class RemoteLauncher
         else
         {
             if (OperatingSystem.IsWindows()) LaunchLinuxSshFromWindows(profile);
-            else if (OperatingSystem.IsLinux()) LaunchLinuxSshFromLinux(profile);
+            else if (OperatingSystem.IsLinux()) await LaunchLinuxSshFromLinuxAsync(profile);
             else throw new InvalidOperationException("Launching an SSH session requires Windows or Linux.");
         }
     }
@@ -190,22 +193,20 @@ public static class RemoteLauncher
         return tokens;
     }
 
-    private static void LaunchLinuxSshFromLinux(RemoteProfile p)
+    private static async Task LaunchLinuxSshFromLinuxAsync(RemoteProfile p)
     {
-        // OpenSSH needs a TTY for password prompts, so the session runs in the
-        // user's terminal emulator. Token list starts with the program to open.
+        // OpenSSH needs a TTY for password prompts, so the session runs in the user's terminal emulator (the first one that
+        // opens; the arguments travel as an ArgumentList, so there is no quoting to get wrong for a password or a key path).
+        // KeepOpenOnFailure keeps a failed login on screen, so a terminal that exits within the watch window really failed.
         var tokens = SshTokens(p);
-
-        var (exe, prefix) = TerminalTools.FindTerminalEmulator();
-        if (exe is not null)
+        try
         {
-            // ArgumentList for the same reason as above: no quoting to get wrong for a password or a key path.
-            Start(TerminalTools.StartInfoFor(exe, prefix, KeepOpenOnFailure(tokens)));
-            return;
+            await TerminalTools.StartInTerminalAsync(KeepOpenOnFailure(tokens));
         }
-
-        throw new InvalidOperationException(
-            $"No terminal emulator found (looked for {TerminalTools.SupportedTerminals}). Install one or run ssh manually.");
+        catch (InvalidOperationException ex)
+        {
+            throw new InvalidOperationException($"{ex.Message}\n\nRun ssh manually, or install another terminal emulator.", ex);
+        }
     }
 
     /// <summary>

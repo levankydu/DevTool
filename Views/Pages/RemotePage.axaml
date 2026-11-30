@@ -1,14 +1,15 @@
 <UserControl xmlns:ic="using:FluentIcons.Avalonia" xmlns="https://github.com/avaloniaui"
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:views="using:PathwayDevTool.Views"
              x:Class="PathwayDevTool.Views.Pages.RemotePage"
              x:CompileBindings="False"
              x:Name="Root">
 
     <UserControl.Resources>
-        <!-- One profile as a card. -->
+        <!-- One profile as a card. No Width: the slot width comes from ResponsiveWrapPanel (at least 320 px + the 12 px gap). -->
         <DataTemplate x:Key="RemoteCardTemplate">
-            <Border Classes="card inner tinted hover-lift" Width="320"
-                    Margin="14,8,14,20" Padding="15"
+            <Border Classes="card inner item"
+                    Margin="0,0,12,12" Padding="15"
                     PointerPressed="RemoteCard_PointerPressed"
                     PointerMoved="RemoteCard_PointerMoved"
                     PointerReleased="RemoteCard_PointerReleased"
@@ -38,7 +39,7 @@
                                        Classes="caption mono"
                                        TextTrimming="CharacterEllipsis"/>
                         </StackPanel>
-                        <Border Grid.Column="2" Classes="pill">
+                        <Border Grid.Column="2" Classes="tag">
                             <TextBlock Text="{Binding OsType}"/>
                         </Border>
                     </Grid>
@@ -55,7 +56,7 @@
 
                     <Grid Grid.Row="2" ColumnDefinitions="Auto,*,Auto"
                           Margin="0,12,0,0">
-                        <Button Classes="primary"
+                        <Button Classes="action"
                                 MinWidth="92" MinHeight="30"
                                 Command="{Binding DataContext.ConnectRemoteProfileCommand, ElementName=Root}"
                                 CommandParameter="{Binding}"
@@ -63,7 +64,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="6">
                                 <ic:FluentIcon Icon="Play"
                                                IconVariant="Filled"
-                                               Classes="xs"
+                                               Classes="xs accent"
                                                VerticalAlignment="Center"/>
                                 <TextBlock Text="Connect"
                                            Foreground="{Binding $parent[Button].Foreground}"
@@ -96,7 +97,7 @@
              pointer handlers, so drag-to-reorder works in both layouts (RemotePage.axaml.cs draws a horizontal insertion
              bar for the vertical list and a vertical one for the wrapping cards). -->
         <DataTemplate x:Key="RemoteRowTemplate">
-            <Border Classes="card inner row" Margin="14,0,14,6" ClipToBounds="True"
+            <Border Classes="card inner item row" Margin="0,0,12,4" ClipToBounds="True"
                     PointerPressed="RemoteCard_PointerPressed"
                     PointerMoved="RemoteCard_PointerMoved"
                     PointerReleased="RemoteCard_PointerReleased"
@@ -128,7 +129,7 @@
                         </StackPanel>
                     </Grid>
 
-                    <Border Grid.Column="2" Classes="pill" HorizontalAlignment="Left" Margin="0,0,8,0">
+                    <Border Grid.Column="2" Classes="tag" HorizontalAlignment="Left" Margin="0,0,8,0">
                         <TextBlock Text="{Binding OsType}"/>
                     </Border>
 
@@ -143,7 +144,7 @@
 
                     <Grid Grid.Column="5" ColumnDefinitions="92,6,28,6,28" Margin="8,0,0,0"
                           HorizontalAlignment="Left" VerticalAlignment="Center">
-                        <Button Classes="primary"
+                        <Button Classes="action"
                                 MinWidth="92" MinHeight="30"
                                 Command="{Binding DataContext.ConnectRemoteProfileCommand, ElementName=Root}"
                                 CommandParameter="{Binding}"
@@ -151,7 +152,7 @@
                             <StackPanel Orientation="Horizontal" Spacing="6" HorizontalAlignment="Center">
                                 <ic:FluentIcon Icon="Play"
                                                IconVariant="Filled"
-                                               Classes="xs"
+                                               Classes="xs accent"
                                                VerticalAlignment="Center"/>
                                 <TextBlock Text="Connect"
                                            Foreground="{Binding $parent[Button].Foreground}"
@@ -185,7 +186,7 @@
             <Setter Property="ItemTemplate" Value="{StaticResource RemoteCardTemplate}"/>
             <Setter Property="ItemsPanel">
                 <ItemsPanelTemplate>
-                    <WrapPanel Orientation="Horizontal"/>
+                    <views:ResponsiveWrapPanel Orientation="Horizontal" MinItemWidth="332"/>
                 </ItemsPanelTemplate>
             </Setter>
         </Style>
@@ -218,14 +219,14 @@
                         </StackPanel>
                         <StackPanel Grid.Column="1" Orientation="Horizontal"
                                     Spacing="8" VerticalAlignment="Center">
-                            <Button Classes="action ghost" 
+                            <Button Classes="action ghost"
                                     Command="{Binding CancelRemoteProfileCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
                                     <ic:FluentIcon Icon="Dismiss" Classes="xs"/>
                                     <TextBlock Text="Cancel" VerticalAlignment="Center"/>
                                 </StackPanel>
                             </Button>
-                            <Button Classes="action success-subtle" 
+                            <Button Classes="action success-subtle"
                                     MinWidth="86"
                                     Command="{Binding SaveRemoteProfileCommand}">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -305,7 +306,7 @@
                             <TextBox Text="{Binding EditingRemoteProfile.PemPath}"
                                      PlaceholderText="Leave empty to authenticate by password"/>
                             <Button Grid.Column="1" Classes="action secondary"
-                                    
+
                                     Command="{Binding BrowsePemFileCommand}"
                                     VerticalAlignment="Center">
                                 <StackPanel Orientation="Horizontal" Spacing="6">
@@ -343,7 +344,7 @@
                                 <TextBox Text="{Binding EditingRemoteProfile.RdpClientPath}"
                                          PlaceholderText="Path to the local remote-desktop application (.exe)"/>
                                 <Button Grid.Column="1" Classes="action secondary"
-                                        
+
                                         Command="{Binding BrowseRdpClientCommand}"
                                         VerticalAlignment="Center">
                                     <StackPanel Orientation="Horizontal" Spacing="6">
@@ -367,12 +368,10 @@
                  measure it with infinite height and it would never scroll. -->
             <Grid RowDefinitions="Auto,Auto,*">
 
-                <Border Grid.Row="0" CornerRadius="8"
-                        Background="{DynamicResource ControlFillBrush}"
-                        HorizontalAlignment="Left" Padding="3" Margin="14,0,0,4"
+                <Border Grid.Row="0" Classes="seg-group" Margin="0,0,0,14"
                         IsVisible="{Binding HasRemoteProfiles}">
                     <StackPanel Orientation="Horizontal" Spacing="2">
-                        <Button Classes="seg" 
+                        <Button Classes="seg"
                                 Classes.active="{Binding IsRemoteCategoryAll}"
                                 Command="{Binding SetRemoteCategoryCommand}"
                                 CommandParameter="All">
@@ -403,7 +402,7 @@
                 </Border>
 
                 <!-- Column header of the List layout: the same columns and insets as RemoteRowTemplate (14 + 1 px border). -->
-                <Grid Grid.Row="1" Classes="list-header" ColumnDefinitions="14,*,88,180,130,180" Margin="15,0,15,6">
+                <Grid Grid.Row="1" Classes="list-header" ColumnDefinitions="14,*,88,180,130,180" Margin="1,0,13,6">
                     <Grid.IsVisible>
                         <MultiBinding Converter="{x:Static BoolConverters.And}">
                             <Binding Path="IsListView"/>
@@ -441,7 +440,7 @@
                     <TextBlock Text="Save a connection profile, then connect with one click."
                                Classes="caption" TextAlignment="Center" TextWrapping="Wrap"/>
                     <Button Classes="secondary action"
-                            
+
                             Command="{Binding NewRemoteProfileCommand}"
                             HorizontalAlignment="Center" Margin="0,4,0,0">
                         <StackPanel Orientation="Horizontal" Spacing="6">

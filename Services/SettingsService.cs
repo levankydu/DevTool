@@ -165,6 +165,40 @@ public class SettingsService
         catch { }
     }
 
+    /// <summary>
+    /// The last finished run of each test project, by the project's full path (Tests page). Empty when nothing has run yet or
+    /// the file cannot be read.
+    /// </summary>
+    public Dictionary<string, TestResultSummary> LoadTestResults()
+    {
+        try
+        {
+            var filePath = Path.Combine(_appDataPath, "test-results.json");
+            if (!File.Exists(filePath)) return [];
+
+            var saved = JsonConvert.DeserializeObject<Dictionary<string, TestResultSummary?>>(File.ReadAllText(filePath)) ?? [];
+            var comparer = OperatingSystem.IsWindows() ? StringComparer.OrdinalIgnoreCase : StringComparer.Ordinal;
+            var result = new Dictionary<string, TestResultSummary>(comparer);
+            foreach (var (key, summary) in saved)
+            {
+                if (summary != null) result[key] = summary;
+            }
+            return result;
+        }
+        catch { return []; }
+    }
+
+    public async Task SaveTestResultsAsync(Dictionary<string, TestResultSummary> results)
+    {
+        try
+        {
+            // Serialized before the first await, on the caller's thread: a run finishing meanwhile cannot race with the write.
+            var json = JsonConvert.SerializeObject(results, Formatting.Indented);
+            await AtomicFile.WriteAllTextAsync(Path.Combine(_appDataPath, "test-results.json"), json);
+        }
+        catch { }
+    }
+
     public bool LoadApplyHotReload()
     {
         try
